@@ -21,6 +21,7 @@ export default defineConfig({
           paper: { value: '#F3EEE4' },
           'paper-deep': { value: '#EAE3D5' },
           card: { value: '#FFFCF6' },
+          'card-lift': { value: '#FFFEFB' },
           white: { value: '#FFFFFF' },
           ink: { value: '#20242B' },
           'ink-2': { value: '#4D4B45' },
@@ -58,7 +59,15 @@ export default defineConfig({
           },
           accent: { value: '0 8px 20px rgba(228, 87, 46, 0.26)' },
           'accent-hover': { value: '0 10px 24px rgba(228, 87, 46, 0.32)' },
-          mark: { value: '0 5px 14px rgba(228, 87, 46, 0.28)' }
+          mark: { value: '0 5px 14px rgba(228, 87, 46, 0.28)' },
+          panel: { value: '0 12px 30px rgba(48, 37, 20, 0.07)' },
+          player: { value: '0 20px 50px rgba(25, 25, 35, 0.2)' },
+          float: {
+            value: '0 16px 40px rgba(10, 10, 20, 0.36), 0 0 0 7px rgba(255, 255, 255, 0.14)'
+          },
+          card: { value: '0 28px 80px rgba(30, 25, 15, 0.24), 0 3px 12px rgba(30, 25, 15, 0.08)' },
+          jump: { value: '0 8px 24px rgba(20, 20, 30, 0.25)' },
+          toast: { value: '0 10px 30px rgba(0, 0, 0, 0.22)' }
         }
       },
       keyframes: {
@@ -71,6 +80,25 @@ export default defineConfig({
           '25%': { transform: 'translateX(-5px)' },
           '50%': { transform: 'translateX(5px)' },
           '75%': { transform: 'translateX(-3px)' }
+        },
+        spin: {
+          to: { transform: 'rotate(360deg)' }
+        },
+        stopPop: {
+          '0%': { transform: 'scale(0.9)', opacity: '0.4' },
+          '100%': { transform: 'scale(1)', opacity: '1' }
+        },
+        cardIn: {
+          from: { opacity: '0', transform: 'translateY(6px) scale(0.985)' },
+          to: { opacity: '1', transform: 'none' }
+        },
+        sheetIn: {
+          from: { transform: 'translateY(28px)', opacity: '0' },
+          to: { transform: 'none', opacity: '1' }
+        },
+        toastIn: {
+          from: { opacity: '0', transform: 'translate(-50%, 8px)' },
+          to: { opacity: '1', transform: 'translate(-50%, 0)' }
         }
       }
     }
@@ -79,7 +107,9 @@ export default defineConfig({
   conditions: {
     extend: {
       short: '@media (max-height: 640px) and (min-width: 721px)',
+      compact: '@media (max-width: 800px)',
       mobile: '@media (max-width: 720px)',
+      phone: '@media (max-width: 540px)',
       narrow: '@media (max-width: 420px)'
     }
   },
