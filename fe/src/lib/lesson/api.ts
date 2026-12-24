@@ -1,5 +1,27 @@
 import { buildLesson } from './transcript';
-import type { CachedVideo, Lesson, LessonPayload } from './types';
+import type { CachedVideo, DictionaryEntry, Lesson, LessonPayload } from './types';
+
+async function requestJSON<T>(
+  url: string,
+  options?: RequestInit & { allowNotFound?: boolean }
+): Promise<T | null> {
+  const { allowNotFound = false, ...fetchInit } = options ?? {};
+
+  let response: Response;
+  try {
+    response = await fetch(url, fetchInit);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new Error('Could not reach the lesson service.', { cause: error });
+  }
+
+  if (allowNotFound && response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return (await response.json()) as T;
+}
 
 export async function fetchLesson(
   videoId: string,
@@ -8,21 +30,8 @@ export async function fetchLesson(
 ): Promise<Lesson> {
   const params = new URLSearchParams({ lang: languageCode });
   const url = `/api/kijk/lesson/${encodeURIComponent(videoId)}?${params}`;
-
-  let response: Response;
-  try {
-    response = await fetch(url, { signal });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new Error('Could not reach the lesson service.', { cause: error });
-  }
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  const payload = (await response.json()) as LessonPayload;
-  return buildLesson(payload);
+  const payload = await requestJSON<LessonPayload>(url, { signal });
+  return buildLesson(payload!);
 }
 
 export async function fetchCachedLesson(
@@ -32,39 +41,37 @@ export async function fetchCachedLesson(
 ): Promise<Lesson | null> {
   const params = new URLSearchParams({ lang: languageCode, cacheOnly: '1' });
   const url = `/api/kijk/lesson/${encodeURIComponent(videoId)}?${params}`;
-
-  let response: Response;
-  try {
-    response = await fetch(url, { signal });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new Error('Could not reach the lesson service.', { cause: error });
-  }
-
-  if (response.status === 404) return null;
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  const payload = (await response.json()) as LessonPayload;
-  return buildLesson(payload);
+  const payload = await requestJSON<LessonPayload>(url, { signal, allowNotFound: true });
+  return payload ? buildLesson(payload) : null;
 }
 
 export async function fetchCachedVideos(signal?: AbortSignal): Promise<CachedVideo[]> {
-  let response: Response;
+  const payload = await requestJSON<{ videos: CachedVideo[] }>('/api/kijk/videos', { signal });
+  return payload?.videos ?? [];
+}
+
+export async function fetchDictionaryEntries(
+  languageCode: string,
+  words: string[],
+  signal?: AbortSignal
+): Promise<Record<string, DictionaryEntry>> {
+  if (words.length === 0) return {};
+
   try {
-    response = await fetch('/api/kijk/videos', { signal });
+    const payload = await requestJSON<{ entries?: Record<string, DictionaryEntry> }>(
+      `/api/kijk/dictionary/${encodeURIComponent(languageCode)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words }),
+        signal
+      }
+    );
+    return payload?.entries ?? {};
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new Error('Could not reach the lesson service.', { cause: error });
+    return {};
   }
-
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-
-  const payload = (await response.json()) as { videos: CachedVideo[] };
-  return payload.videos;
 }
 
 async function readErrorMessage(response: Response): Promise<string> {

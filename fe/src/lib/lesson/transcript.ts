@@ -1,3 +1,9 @@
+import {
+  FALLBACK_WORD_MS,
+  MAX_WORD_DURATION_SECONDS,
+  MAX_WORDS_PER_SENTENCE,
+  MIN_WORD_DURATION_SECONDS
+} from './constants';
 import { lemmaKey } from './dictionary';
 import type {
   Json3Captions,
@@ -9,12 +15,12 @@ import type {
   Token
 } from './types';
 
-const MIN_WORD_DURATION_SECONDS = 0.06;
-const MAX_WORD_DURATION_SECONDS = 2.5;
-const FALLBACK_WORD_MS = 250;
-const MAX_WORDS_PER_SENTENCE = 18;
-const TRAILING_PUNCTUATION = /[.,!?;:…"”’)\]]+$/u;
-const SENTENCE_END = /[.!?…]/;
+const TRAILING_PUNCTUATION = /[.,!?;:…"”’)\]，。！？；：、（）《》【】]+$/u;
+const SENTENCE_END = /[.!?…！？。]/;
+const zhSegmenter =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? new Intl.Segmenter('zh', { granularity: 'word' })
+    : undefined;
 
 interface DraftWord {
   w: string;
@@ -36,9 +42,9 @@ interface LineDraft {
 }
 
 export function buildLesson(payload: LessonPayload): Lesson {
-  const lineDrafts = buildLineDrafts(payload.captions);
+  const lineDrafts = buildLineDrafts(payload.captions, payload.languageCode);
   const lines = buildLessonLines(lineDrafts);
-  const { tokens, tokenStart } = buildTokens(lines);
+  const { tokens, tokenStart } = buildTokens(lines, payload.languageCode);
   const lastWordEnd = tokens.at(-1)?.e ?? 0;
 
   return {
@@ -56,11 +62,11 @@ export function buildLesson(payload: LessonPayload): Lesson {
   };
 }
 
-function buildLineDrafts(captions: Json3Captions): LineDraft[] {
+function buildLineDrafts(captions: Json3Captions, languageCode: string): LineDraft[] {
   const eventDrafts: LineDraft[] = [];
 
   for (const event of captions.events ?? []) {
-    const segments = groupSegmentWords(event.segs ?? []);
+    const segments = groupSegmentWords(event.segs ?? [], languageCode);
     if (segments.length === 0) continue;
 
     const eventStartMs = event.tStartMs ?? 0;
@@ -108,7 +114,20 @@ function groupIntoLines(eventDrafts: LineDraft[]): LineDraft[] {
   return lines;
 }
 
-function groupSegmentWords(segs: Json3Segment[]): SegmentWords[] {
+function splitSegmentTokens(text: string, languageCode: string): string[] {
+  if (languageCode !== 'zh') return text.split(' ');
+  if (zhSegmenter) {
+    const tokens: string[] = [];
+    for (const part of zhSegmenter.segment(text)) {
+      const piece = part.segment.trim();
+      if (piece) tokens.push(piece);
+    }
+    return tokens;
+  }
+  return [...text].filter((ch) => ch.trim().length > 0);
+}
+
+function groupSegmentWords(segs: Json3Segment[], languageCode: string): SegmentWords[] {
   const groups: SegmentWords[] = [];
   let lastWord: DraftWord | undefined;
 
@@ -117,7 +136,7 @@ function groupSegmentWords(segs: Json3Segment[]): SegmentWords[] {
     if (!text) continue;
 
     const words: DraftWord[] = [];
-    for (const rawToken of text.split(' ')) {
+    for (const rawToken of splitSegmentTokens(text, languageCode)) {
       const punctuation = rawToken.match(TRAILING_PUNCTUATION)?.[0] ?? '';
       const wordText = punctuation ? rawToken.slice(0, -punctuation.length) : rawToken;
 
@@ -177,8 +196,8 @@ function placeBySegmentOffsets(
 
   groups.forEach((group, groupIndex) => {
     const nextGroup = groups[groupIndex + 1];
-    const nextAnchor =
-      nextGroup && nextGroup.offsetMs > group.offsetMs ? nextGroup.offsetMs : undefined;
+    const hasLaterAnchor = nextGroup !== undefined && nextGroup.offsetMs > group.offsetMs;
+    const nextAnchor = hasLaterAnchor ? nextGroup.offsetMs : undefined;
     const fallbackSpan = group.words.length * FALLBACK_WORD_MS;
     const groupEnd = nextAnchor ?? Math.max(eventDurationMs, group.offsetMs + fallbackSpan);
     const span = Math.max(groupEnd - group.offsetMs, group.words.length * 50);
@@ -230,7 +249,10 @@ function buildLessonLines(lines: LineDraft[]): LessonLine[] {
   return result;
 }
 
-function buildTokens(lines: LessonLine[]): { tokens: Token[]; tokenStart: number[] } {
+function buildTokens(
+  lines: LessonLine[],
+  languageCode: string
+): { tokens: Token[]; tokenStart: number[] } {
   const tokens: Token[] = [];
   const tokenStart: number[] = [];
 
@@ -242,7 +264,7 @@ function buildTokens(lines: LessonLine[]): { tokens: Token[]; tokenStart: number
         idx: tokens.length,
         line: lineIndex,
         li,
-        lemma: lemmaKey(word.w)
+        lemma: lemmaKey(word.w, languageCode)
       });
     });
   });
@@ -256,4 +278,27 @@ function msToSeconds(ms: number): number {
 
 function roundToMillis(seconds: number): number {
   return Math.round(seconds * 1000) / 1000;
+}
+
+export function formatTranscriptText(
+  lesson: Pick<Lesson, 'lines'> & { languageCode?: string }
+): string {
+  if (lesson.lines.length === 0) return '';
+  const separator = lesson.languageCode === 'zh' ? '' : ' ';
+  return (
+    lesson.lines
+      .map((line) => line.w.map((word) => `${word.w}${word.p ?? ''}`).join(separator))
+      .join('\n') + '\n'
+  );
+}
+
+export function transcriptFilename(lesson: Pick<Lesson, 'title' | 'videoId'>): string {
+  const cleaned = lesson.title
+    .replace(/[<>:"/\\|?*\p{Cc}]+/gu, ' ')
+    .trim()
+    .replace(/[\s-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  const base = cleaned || lesson.videoId || 'transcript';
+  return `${base}.txt`;
 }

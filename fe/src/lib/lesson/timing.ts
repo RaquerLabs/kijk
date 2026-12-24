@@ -1,8 +1,5 @@
 import type { Token } from './types';
 
-export const MAX_STOPS = 10;
-export const SPEEDS = [0.75, 1, 1.25];
-
 /** Index of the last token that starts at or before `seconds`; -1 before the first word. */
 export function timeToToken(tokens: Token[], seconds: number): number {
   const ms = seconds * 1000;

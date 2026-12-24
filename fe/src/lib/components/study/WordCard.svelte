@@ -27,7 +27,7 @@
     onReplayClip: () => void;
   } = $props();
 
-  const lemma = $derived(entry.l ?? token.w);
+  const lemma = $derived(entry.l || token.w);
 
   const cardArrow = css({
     position: 'absolute',
@@ -150,7 +150,7 @@
     maxH: 'min(72vh, 560px)',
     overflowY: 'auto',
     scrollbarWidth: 'thin',
-    scrollbarColor: '#D8CFBF transparent',
+    scrollbarColor: 'token(colors.scrollbar) transparent',
     _mobile: {
       rounded: '8px 8px 0 0',
       maxH: '74vh',
@@ -202,7 +202,7 @@
       alignItems: 'center',
       gap: '9px',
       flexWrap: 'wrap',
-      mb: '14px',
+      mb: '14px'
     })}
   >
     <h3

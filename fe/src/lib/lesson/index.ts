@@ -1,6 +1,8 @@
-export { fetchCachedLesson, fetchCachedVideos, fetchLesson } from './api';
+export { fetchCachedLesson, fetchCachedVideos, fetchDictionaryEntries, fetchLesson } from './api';
+export { MAX_STOPS, SPEEDS, STOP_SLOTS } from './constants';
 export { dictForWord, lemmaKey, normalizeWord } from './dictionary';
-export { fmtTimeMs, fmtVideoLength, MAX_STOPS, SPEEDS, timeToToken } from './timing';
+export { fmtTimeMs, fmtVideoLength, timeToToken } from './timing';
+export { formatTranscriptText, transcriptFilename } from './transcript';
 export type {
   CachedVideo,
   DictionaryEntry,
