@@ -99,7 +99,7 @@
     px: '10px',
     border: '1px solid',
     borderColor: 'rgba(228, 87, 46, 0.28)',
-    rounded: '10px',
+    rounded: '8px',
     bg: 'accent-soft',
     color: 'accent-deep',
     fontSize: '12px',
@@ -205,7 +205,7 @@
     alignItems: 'center',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '11px',
+    rounded: '8px',
     bg: 'paper',
     transition: 'border-color 0.15s, background 0.15s',
     _hover: {
@@ -235,7 +235,7 @@
     border: '0',
     bg: 'transparent',
     p: '7px 8px 7px 10px',
-    rounded: '10px'
+    rounded: '8px'
   });
 
   const stopIndex = css({

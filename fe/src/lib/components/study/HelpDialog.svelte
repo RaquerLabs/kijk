@@ -49,7 +49,7 @@
                 bg: 'paper',
                 border: '1px solid',
                 borderColor: 'line',
-                rounded: '6px',
+                rounded: '8px',
                 p: '3px 6px',
                 lineHeight: 1.2
               })}

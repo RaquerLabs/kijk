@@ -121,7 +121,7 @@
     fontSize: '11.5px',
     fontWeight: 600,
     p: '5px 8px',
-    rounded: '7px',
+    rounded: '8px',
     bg: 'rgba(32, 36, 43, 0.055)',
     color: 'ink-2'
   });
@@ -188,7 +188,7 @@
           color: 'teal',
           bg: 'teal-soft',
           p: '4px 7px',
-          rounded: '6px'
+          rounded: '8px'
         })}
       >
         {entry.pos}

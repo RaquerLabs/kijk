@@ -59,7 +59,7 @@
         h: '34px',
         px: '4px',
         fontSize: '11px',
-        rounded: '10px'
+        rounded: '8px'
       }
     })
   );

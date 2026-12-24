@@ -167,12 +167,12 @@
       position: 'relative',
       w: 'min(100%, calc(32vh * 16 / 9))',
       aspectRatio: '16 / 9',
-      rounded: '16px',
+      rounded: '8px',
       overflow: 'hidden',
       bg: '#14151a',
       boxShadow: 'player',
       _mobile: {
-        rounded: '14px',
+        rounded: '8px',
         w: '100%'
       }
     })}

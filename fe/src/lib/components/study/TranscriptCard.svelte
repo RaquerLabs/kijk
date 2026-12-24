@@ -47,7 +47,7 @@
   const lineClass = css({
     p: '5px 8px',
     m: '0 -8px',
-    rounded: '12px',
+    rounded: '8px',
     fontFamily: 'serif',
     fontSize: '23px',
     lineHeight: 1.82,

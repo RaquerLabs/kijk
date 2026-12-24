@@ -26,7 +26,7 @@
       w: '30px',
       h: '30px',
       pb: '4px',
-      rounded: '9px',
+      rounded: '8px',
       bg: 'accent',
       color: 'white',
       fontSize: '22px',

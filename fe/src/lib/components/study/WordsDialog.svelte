@@ -63,7 +63,7 @@
               justifyContent: 'space-between',
               gap: '12px',
               p: '8px 6px',
-              rounded: '10px',
+              rounded: '8px',
               _hover: {
                 bg: 'paper'
               }
