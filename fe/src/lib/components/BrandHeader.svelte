@@ -1,19 +1,7 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { css } from 'styled-system/css';
   import Brand from './Brand.svelte';
-
-  const protoTag = css({
-    fontSize: '10.5px',
-    fontWeight: 700,
-    letterSpacing: '0.11em',
-    textTransform: 'uppercase',
-    color: 'muted',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '8px',
-    p: '7px 11px',
-    bg: 'rgba(255, 252, 246, 0.55)'
-  });
 </script>
 
 <header
@@ -22,7 +10,7 @@
     alignItems: 'center',
     justifyContent: 'center',
     gap: '14px',
-    width: "full",
+    width: 'full',
     p: '20px 32px',
     minH: '68px',
     _mobile: {
@@ -31,5 +19,17 @@
     }
   })}
 >
-  <Brand />
+  <a
+    href={resolve('/')}
+    class={css({
+      display: 'inline-flex',
+      color: 'inherit',
+      textDecoration: 'none',
+      _hover: {
+        opacity: 0.8
+      }
+    })}
+  >
+    <Brand />
+  </a>
 </header>
