@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Plus, X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
+  import { Card } from '$lib/components';
   import { fmtTimeMs } from '$lib/lesson';
 
   let {
@@ -35,27 +36,8 @@
     return Math.min(100, Math.max(0, (time / duration) * 100));
   }
 
-  const panel = css({
-    flex: 'none',
-    minW: 0,
-    m: 0,
-    p: '0 14px 12px',
-    bg: 'card',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '22px',
-    boxShadow: 'panel'
-  });
-
-  const legend = css({
-    fontFamily: 'serif',
-    fontSize: '20px',
-    fontWeight: 500,
-    lineHeight: 1,
-    letterSpacing: '-0.02em',
-    p: '0 10px',
-    ml: '10px',
-    color: 'ink'
+  const body = css({
+    p: '0 14px 12px'
   });
 
   const topRow = css({
@@ -275,72 +257,72 @@
   });
 </script>
 
-<fieldset class={panel} aria-label="Stop points">
-  <legend class={legend}>Stops</legend>
-
-  <div class={topRow}>
-    <button
-      type="button"
-      class={addButton}
-      disabled={full}
-      title={full ? 'Maximum of 10 stop points' : 'Add stop at current time (Ctrl + Space)'}
-      aria-label="Add stop at current time"
-      onclick={onAdd}
-    >
-      <Plus strokeWidth={2.4} />
-      <span>Add stop</span>
-    </button>
-
-    <div class={stopList}>
-      {#if stops.length === 0}
-        <p class={empty}>No stops yet — press Ctrl + Space</p>
-      {:else}
-        {#each stops as time, index (index)}
-          <div
-            class={stopChip}
-            data-firing={firingIndex === index}
-            data-fresh={freshIndex === index}
-          >
-            <button
-              type="button"
-              class={stopJump}
-              title={`Replay from ${fmtTimeMs(time)} (press ${index})`}
-              aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-              onclick={() => onReplay(index)}
-            >
-              <span class={stopIndex} data-stop-index>{index}</span>
-              <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
-            </button>
-            <button
-              type="button"
-              class={stopX}
-              aria-label={`Delete stop ${index} at ${fmtTimeMs(time)}`}
-              title="Delete stop"
-              onclick={() => onRemove(index)}
-            >
-              <X strokeWidth={2.6} />
-            </button>
-          </div>
-        {/each}
-      {/if}
-    </div>
-
-    <span class={hints}>0–9 replay · Ctrl+Space adds</span>
-  </div>
-
-  <div class={timeline}>
-    <span class={track}>
-      <span class={trackFill} style={`width:${progress}%`}></span>
-    </span>
-    {#each stops as time, index (index)}
+<Card title="Stops" ariaLabel="Stop points">
+  <div class={body}>
+    <div class={topRow}>
       <button
         type="button"
-        class={marker}
-        style={`left:${stopPosition(time)}%`}
-        title={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-        aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-        onclick={() => onReplay(index)}
-      ></button>
-    {/each}
+        class={addButton}
+        disabled={full}
+        title={full ? 'Maximum of 10 stop points' : 'Add stop at current time (Ctrl + Space)'}
+        aria-label="Add stop at current time"
+        onclick={onAdd}
+      >
+        <Plus strokeWidth={2.4} />
+        <span>Add stop</span>
+      </button>
+
+      <div class={stopList}>
+        {#if stops.length === 0}
+          <p class={empty}>No stops yet — press Ctrl + Space</p>
+        {:else}
+          {#each stops as time, index (index)}
+            <div
+              class={stopChip}
+              data-firing={firingIndex === index}
+              data-fresh={freshIndex === index}
+            >
+              <button
+                type="button"
+                class={stopJump}
+                title={`Replay from ${fmtTimeMs(time)} (press ${index})`}
+                aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
+                onclick={() => onReplay(index)}
+              >
+                <span class={stopIndex} data-stop-index>{index}</span>
+                <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
+              </button>
+              <button
+                type="button"
+                class={stopX}
+                aria-label={`Delete stop ${index} at ${fmtTimeMs(time)}`}
+                title="Delete stop"
+                onclick={() => onRemove(index)}
+              >
+                <X strokeWidth={2.6} />
+              </button>
+            </div>
+          {/each}
+        {/if}
+      </div>
+
+      <span class={hints}>0–9 replay · Ctrl+Space adds</span>
+    </div>
+
+    <div class={timeline}>
+      <span class={track}>
+        <span class={trackFill} style={`width:${progress}%`}></span>
+      </span>
+      {#each stops as time, index (index)}
+        <button
+          type="button"
+          class={marker}
+          style={`left:${stopPosition(time)}%`}
+          title={`Replay stop ${index} at ${fmtTimeMs(time)}`}
+          aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
+          onclick={() => onReplay(index)}
+        ></button>
+      {/each}
+    </div>
   </div>
-</fieldset>
+</Card>

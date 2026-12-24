@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown } from '@lucide/svelte';
   import { css } from 'styled-system/css';
+  import { Card } from '$lib/components';
   import { type Lesson } from '$lib/lesson';
   import { createTranscriptScroller } from '$lib/study/transcript-scroll';
 
@@ -117,58 +118,7 @@
   });
 </script>
 
-<fieldset
-  class={css({
-    position: 'relative',
-    flex: '1',
-    minH: '190px',
-    minW: 0,
-    m: 0,
-    p: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    bg: 'card',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '24px',
-    boxShadow: 'panel',
-    _mobile: {
-      rounded: '20px'
-    }
-  })}
-  aria-label="Transcript"
->
-  <legend
-    class={css({
-      fontFamily: 'serif',
-      fontSize: '20px',
-      fontWeight: 500,
-      lineHeight: 1,
-      letterSpacing: '-0.02em',
-      p: '0 10px',
-      ml: '10px',
-      color: 'ink'
-    })}
-  >
-    Transcripts
-  </legend>
-
-  <p
-    class={css({
-      m: 0,
-      px: '22px',
-      pt: '9px',
-      pb: '2px',
-      fontSize: '12.5px',
-      color: 'muted',
-      _mobile: {
-        px: '16px',
-        fontSize: '12px'
-      }
-    })}
-  >
-    Click any word to pause and see its meaning.
-  </p>
+<Card title="Transcripts" ariaLabel="Transcript" fillsHeight>
 
   <div
     bind:this={transcriptScrollEl}
@@ -259,4 +209,4 @@
       <ChevronDown strokeWidth={2.3} />
     </button>
   {/if}
-</fieldset>
+</Card>

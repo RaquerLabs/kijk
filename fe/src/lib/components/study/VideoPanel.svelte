@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { ArrowLeft, Bookmark, CircleQuestionMark } from '@lucide/svelte';
   import { css } from 'styled-system/css';
+  import { Button, Card } from '$lib/components';
   import { SPEEDS } from '$lib/lesson';
 
   let {
@@ -31,24 +32,17 @@
   } = $props();
 
   const panel = css({
-    flex: 'none',
     display: 'grid',
-    gridTemplateColumns: '88px minmax(0, 1fr) 44px',
+    gridTemplateColumns: '96px minmax(0, 1fr) 60px',
     gridTemplateAreas: '"controls video speed"',
     alignItems: 'start',
     gap: '14px',
     p: '14px 16px 16px',
-    bg: 'rgba(255, 252, 246, 0.78)',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '24px',
-    boxShadow: 'panel',
     _mobile: {
       gridTemplateColumns: 'minmax(0, 1fr) auto',
       gridTemplateAreas: '"controls speed" "video video"',
       gap: '10px',
-      p: '12px',
-      rounded: '20px'
+      p: '12px'
     }
   });
 
@@ -62,65 +56,6 @@
       alignItems: 'center',
       gap: '6px'
     }
-  });
-
-  const controlButton = css({
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    w: '100%',
-    h: '38px',
-    border: '1px solid',
-    borderColor: 'line',
-    bg: 'card',
-    rounded: '12px',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: 'ink-2',
-    transition: 'background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s',
-    _hover: {
-      bg: 'accent-soft',
-      borderColor: 'rgba(228, 87, 46, 0.4)',
-      color: 'accent-deep',
-      transform: 'translateY(-1px)'
-    },
-    '&[aria-expanded="true"]': {
-      bg: 'accent-soft',
-      borderColor: 'rgba(228, 87, 46, 0.4)',
-      color: 'accent-deep'
-    },
-    '& svg': {
-      flex: 'none',
-      w: '15px',
-      h: '15px'
-    },
-    _mobile: {
-      w: 'auto',
-      h: '34px',
-      px: '9px',
-      rounded: '10px'
-    }
-  });
-
-  const buttonLabel = css({
-    _mobile: {
-      display: 'none'
-    }
-  });
-
-  const wordsBadge = css({
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minW: '18px',
-    h: '18px',
-    px: '5px',
-    rounded: 'full',
-    bg: 'accent-soft',
-    color: 'accent-deep',
-    fontSize: '10.5px',
-    fontWeight: 700
   });
 
   const videoColumn = css({
@@ -161,99 +96,63 @@
     gridArea: 'speed',
     display: 'flex',
     flexDirection: 'column',
-    gap: '2px',
-    bg: 'paper',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: 'full',
-    p: '3px',
+    gap: '8px',
     _mobile: {
-      flexDirection: 'row'
-    }
-  });
-
-  const speedButton = css({
-    border: '0',
-    bg: 'transparent',
-    rounded: 'full',
-    p: '6px 4px',
-    fontSize: '10.5px',
-    fontWeight: 700,
-    lineHeight: 1.1,
-    color: 'muted',
-    whiteSpace: 'nowrap',
-    transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
-    _hover: {
-      color: 'ink'
-    },
-    '&[data-on="true"]': {
-      bg: 'card',
-      color: 'ink',
-      boxShadow: '0 1px 4px rgba(30, 30, 40, 0.12)'
-    },
-    _mobile: {
-      p: '5px 8px',
-      fontSize: '11px'
+      flexDirection: 'row',
+      gap: '6px'
     }
   });
 </script>
 
-<section class={panel} aria-label="Video and controls">
-  <div class={controls}>
-    <button
-      type="button"
-      class={controlButton}
-      title="New video"
-      aria-label="New video"
-      onclick={onBack}
-    >
-      <ArrowLeft strokeWidth={2.1} />
-      <span class={buttonLabel}>Back</span>
-    </button>
-    <button
-      type="button"
-      class={controlButton}
-      title="Help and shortcuts"
-      aria-label="Help and shortcuts"
-      aria-haspopup="dialog"
-      aria-expanded={helpOpen}
-      onclick={onHelp}
-    >
-      <CircleQuestionMark strokeWidth={2} />
-      <span class={buttonLabel}>Help</span>
-    </button>
-    <button
-      type="button"
-      class={controlButton}
-      title="Word list"
-      aria-label="Word list"
-      aria-haspopup="dialog"
-      aria-expanded={wordsOpen}
-      data-words-btn
-      onclick={onWords}
-    >
-      <Bookmark strokeWidth={1.9} />
-      <span class={buttonLabel}>Words</span>
-      <span class={wordsBadge}>{savedWordsCount}</span>
-    </button>
-  </div>
-
-  <div class={videoColumn}>
-    <h1 class={titleStyle}>{title}</h1>
-    <p class={metaStyle}>{meta}</p>
-    {@render children()}
-  </div>
-
-  <div class={speedGroup} role="group" aria-label="Playback speed">
-    {#each SPEEDS as speed (speed)}
-      <button
-        type="button"
-        class={speedButton}
-        data-on={rate === speed}
-        onclick={() => onSetRate(speed)}
+<Card ariaLabel="Video and controls">
+  <div class={panel}>
+    <div class={controls}>
+      <Button title="New video" aria-label="New video" onclick={onBack}>
+        {#snippet icon()}
+          <ArrowLeft strokeWidth={2.1} />
+        {/snippet}
+        Back
+      </Button>
+      <Button
+        title="Help and shortcuts"
+        aria-label="Help and shortcuts"
+        aria-haspopup="dialog"
+        aria-expanded={helpOpen}
+        onclick={onHelp}
       >
-        {speed}×
-      </button>
-    {/each}
+        {#snippet icon()}
+          <CircleQuestionMark strokeWidth={2} />
+        {/snippet}
+        Help
+      </Button>
+      <Button
+        title="Word list"
+        aria-label="Word list"
+        aria-haspopup="dialog"
+        aria-expanded={wordsOpen}
+        data-words-btn
+        badge={savedWordsCount}
+        onclick={onWords}
+      >
+        {#snippet icon()}
+          <Bookmark strokeWidth={1.9} />
+        {/snippet}
+        Words
+      </Button>
+    </div>
+
+    <div class={videoColumn}>
+      <h1 class={titleStyle}>{title}</h1>
+      <p class={metaStyle}>{meta}</p>
+      {@render children()}
+    </div>
+
+    <div class={speedGroup} role="group" aria-label="Playback speed">
+      {#each SPEEDS as speed (speed)}
+        <Button active={rate === speed} centered onclick={() => onSetRate(speed)}>
+          {speed}×
+        </Button>
+      {/each}
+    </div>
   </div>
-</section>
+</Card>
