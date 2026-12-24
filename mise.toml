@@ -1,0 +1,47 @@
+[settings.npm]
+package_manager = "pnpm"
+
+[env]
+_.file = ".env"
+
+[tools]
+node = "latest"
+pnpm = "11"
+go = "latest"
+"npm:@commitlint/cli" = "latest"
+yamllint = "latest"
+
+[tasks.fe]
+run = """
+cd fe && pnpm run dev
+"""
+
+[tasks.fe-build]
+run = """
+cd fe && pnpm run build
+"""
+
+[tasks.sb]
+run = """
+cd fe && pnpm storybook
+"""
+
+[tasks.test]
+run = """
+cd fe && pnpm run test
+"""
+
+[tasks.be-run]
+run = """
+cd be && go run . serve
+"""
+
+[tasks.be]
+run = """
+air
+"""
+
+[tasks.be-deps]
+run = """
+cd be && go mod tidy
+"""

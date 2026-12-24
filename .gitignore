@@ -1,0 +1,13 @@
+node_modules/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Tooling and runtime artifacts
+build-errors.log
+be/tmp/
+be/pb_data/
+be/pb_public/*
+!be/pb_public/.gitkeep
