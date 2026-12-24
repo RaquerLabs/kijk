@@ -12,37 +12,76 @@ go = "latest"
 yamllint = "latest"
 "aqua:ytdl-org/ytdl-nightly" = "latest"
 
+[tasks.dev]
+description = "Run backend (air) and frontend (vite) together"
+run = """
+trap 'kill 0' EXIT
+air &
+(cd fe && pnpm run dev) &
+wait
+"""
+
 [tasks.fe]
+description = "Run frontend dev server"
 run = """
 cd fe && pnpm run dev
 """
 
 [tasks.fe-build]
+description = "Build static frontend into be/pb_public"
 run = """
 cd fe && pnpm run build
 """
 
+[tasks.fe-check]
+description = "Run frontend typecheck and unit tests"
+run = """
+cd fe && pnpm run check && pnpm run test
+"""
+
 [tasks.sb]
+description = "Run Storybook"
 run = """
 cd fe && pnpm storybook
 """
 
-[tasks.test]
-run = """
-cd fe && pnpm run test
-"""
-
-[tasks.be-run]
-run = """
-cd be && go run . serve
-"""
-
 [tasks.be]
+description = "Run backend with live reload (air)"
 run = """
 air
 """
 
+[tasks.be-run]
+description = "Run backend directly without air"
+run = """
+cd be && go run . serve
+"""
+
+[tasks.be-test]
+description = "Run Go vet and tests"
+run = """
+cd be && go vet ./... && go test ./...
+"""
+
 [tasks.be-deps]
+description = "Tidy Go dependencies"
 run = """
 cd be && go mod tidy
 """
+
+[tasks.dict]
+description = "Populate offline en/nl/zh dictionary in PocketBase (be/pb_data/data.db)"
+run = """
+python3 scripts/build_dictionary.py
+"""
+
+[tasks.test]
+description = "Run backend and frontend unit tests"
+depends = ["be-test"]
+run = """
+cd fe && pnpm run test
+"""
+
+[tasks.check]
+description = "Run backend vet/tests and frontend typecheck/tests"
+depends = ["be-test", "fe-check"]
