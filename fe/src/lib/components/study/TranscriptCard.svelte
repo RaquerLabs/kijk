@@ -119,7 +119,6 @@
 </script>
 
 <Card title="Transcripts" ariaLabel="Transcript" fillsHeight>
-
   <div
     bind:this={transcriptScrollEl}
     class={css({
@@ -132,8 +131,7 @@
       scrollbarWidth: 'thin',
       scrollbarColor: '#D8CFBF transparent',
       _mobile: {
-        p: '8px 16px 14px',
-        minH: '220px'
+        p: '8px 16px 14px'
       }
     })}
     onscroll={handleScroll}

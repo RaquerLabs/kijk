@@ -9,8 +9,6 @@
     firingIndex,
     freshIndex,
     canAddStop,
-    currentTime,
-    duration,
     onAdd,
     onReplay,
     onRemove
@@ -19,22 +17,12 @@
     firingIndex: number;
     freshIndex: number;
     canAddStop: boolean;
-    currentTime: number;
-    duration: number;
     onAdd: () => void;
     onReplay: (index: number) => void;
     onRemove: (index: number) => void;
   } = $props();
 
   const full = $derived(!canAddStop);
-  const progress = $derived(
-    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
-  );
-
-  function stopPosition(time: number) {
-    if (duration <= 0) return 0;
-    return Math.min(100, Math.max(0, (time / duration) * 100));
-  }
 
   const body = css({
     p: '0 14px 12px'
@@ -92,6 +80,7 @@
     alignItems: 'center',
     gap: '7px',
     overflowX: 'auto',
+    overscrollBehavior: 'contain',
     scrollbarWidth: 'thin',
     pb: '2px'
   });
@@ -196,65 +185,6 @@
       h: '10px'
     }
   });
-
-  const timeline = css({
-    position: 'relative',
-    h: '18px',
-    mt: '8px'
-  });
-
-  const track = css({
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '50%',
-    h: '6px',
-    transform: 'translateY(-50%)',
-    rounded: 'full',
-    bg: 'paper-deep',
-    overflow: 'hidden'
-  });
-
-  const trackFill = css({
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    rounded: 'full',
-    bg: 'ink',
-    transition: 'width 0.15s linear'
-  });
-
-  const marker = css({
-    position: 'absolute',
-    top: '50%',
-    transform: 'translate(-50%, -50%)',
-    w: '18px',
-    h: '18px',
-    p: 0,
-    border: '0',
-    bg: 'transparent',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    '&::after': {
-      content: '""',
-      w: '10px',
-      h: '10px',
-      rounded: 'full',
-      bg: 'accent',
-      border: '2px solid',
-      borderColor: 'card',
-      boxShadow: '0 1px 4px rgba(48, 37, 20, 0.25)',
-      transition: 'transform 0.15s'
-    },
-    _hover: {
-      '&::after': {
-        transform: 'scale(1.25)'
-      }
-    }
-  });
 </script>
 
 <Card title="Stops" ariaLabel="Stop points">
@@ -307,22 +237,6 @@
       </div>
 
       <span class={hints}>0–9 replay · Ctrl+Space adds</span>
-    </div>
-
-    <div class={timeline}>
-      <span class={track}>
-        <span class={trackFill} style={`width:${progress}%`}></span>
-      </span>
-      {#each stops as time, index (index)}
-        <button
-          type="button"
-          class={marker}
-          style={`left:${stopPosition(time)}%`}
-          title={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-          aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-          onclick={() => onReplay(index)}
-        ></button>
-      {/each}
     </div>
   </div>
 </Card>

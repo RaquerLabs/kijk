@@ -40,7 +40,6 @@
     isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : DEFAULT_LANGUAGE_CODE
   );
   const lesson = $derived(session.lesson);
-  const meta = $derived(lesson ? `${lesson.language} · ${lesson.captionSource}` : '');
   const selectedToken = $derived(session.selectedToken);
   const selectedLine = $derived(session.selectedLine);
   const selectedEntry = $derived(session.selectedEntry);
@@ -119,7 +118,8 @@
     >
       <VideoPanel
         title={lesson.title}
-        {meta}
+        languageCode={lesson.languageCode}
+        captionSource={lesson.captionSource}
         rate={session.rate}
         savedWordsCount={session.savedWords.length}
         {helpOpen}
@@ -154,8 +154,6 @@
         firingIndex={session.firingIndex}
         freshIndex={session.freshIndex}
         canAddStop={session.canAddStop}
-        currentTime={session.currentTime}
-        duration={session.duration}
         onAdd={session.addStopAtCurrent}
         onReplay={session.replayStop}
         onRemove={session.removeStop}

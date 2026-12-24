@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { ArrowLeft, Bookmark, CircleQuestionMark } from '@lucide/svelte';
+  import { ArrowLeft, CircleQuestionMark } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Button, Card } from '$lib/components';
+  import { LANGUAGES, languageLabel } from '$lib/languages';
   import { SPEEDS } from '$lib/lesson';
 
   let {
     title,
-    meta,
+    languageCode,
+    captionSource,
     rate,
     savedWordsCount,
     helpOpen,
@@ -19,7 +21,8 @@
     children
   }: {
     title: string;
-    meta: string;
+    languageCode: string;
+    captionSource: string;
     rate: number;
     savedWordsCount: number;
     helpOpen: boolean;
@@ -41,7 +44,8 @@
     _mobile: {
       gridTemplateColumns: 'minmax(0, 1fr) auto',
       gridTemplateAreas: '"controls speed" "video video"',
-      gap: '10px',
+      columnGap: '6px',
+      rowGap: '10px',
       p: '12px'
     }
   });
@@ -54,7 +58,7 @@
     _mobile: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: '6px'
+      gap: '4px'
     }
   });
 
@@ -81,16 +85,8 @@
     textOverflow: 'ellipsis'
   });
 
-  const metaStyle = css({
-    m: 0,
-    maxW: '100%',
-    fontSize: '11.5px',
-    fontWeight: 600,
-    color: 'muted',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis'
-  });
+  const language = $derived(LANGUAGES.find((item) => item.code === languageCode));
+  const captionKind = $derived(captionSource.toLowerCase().includes('auto') ? 'Auto' : 'Manual');
 
   const speedGroup = css({
     gridArea: 'speed',
@@ -99,7 +95,7 @@
     gap: '8px',
     _mobile: {
       flexDirection: 'row',
-      gap: '6px'
+      gap: '4px'
     }
   });
 </script>
@@ -134,16 +130,16 @@
         badge={savedWordsCount}
         onclick={onWords}
       >
-        {#snippet icon()}
-          <Bookmark strokeWidth={1.9} />
-        {/snippet}
         Words
+      </Button>
+      <Button aria-label={`${languageLabel(languageCode)} · ${captionSource}`}>
+        {language?.flag}
+        {captionKind}
       </Button>
     </div>
 
     <div class={videoColumn}>
       <h1 class={titleStyle}>{title}</h1>
-      <p class={metaStyle}>{meta}</p>
       {@render children()}
     </div>
 

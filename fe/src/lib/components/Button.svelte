@@ -15,7 +15,7 @@
     centered?: boolean;
     badge?: number | string;
     icon?: Snippet;
-    children: Snippet;
+    children?: Snippet;
   } = $props();
 
   const buttonClass = $derived(
@@ -54,9 +54,11 @@
       },
       _mobile: {
         justifyContent: 'center',
+        gap: '4px',
         w: 'auto',
         h: '34px',
-        px: '9px',
+        px: '4px',
+        fontSize: '11px',
         rounded: '10px'
       }
     })
@@ -86,9 +88,13 @@
 <button type="button" {...rest} aria-pressed={active} class={buttonClass}>
   {#if icon}
     {@render icon()}
+  {:else if badge !== undefined}
+    <span class={badgeStyle}>{badge}</span>
   {/if}
-  <span class={icon ? panelLabel : undefined}>{@render children()}</span>
-  {#if badge !== undefined}
+  {#if children}
+    <span class={icon ? panelLabel : undefined}>{@render children()}</span>
+  {/if}
+  {#if icon && badge !== undefined}
     <span class={badgeStyle}>{badge}</span>
   {/if}
 </button>
