@@ -30,7 +30,7 @@
       border: '1px solid',
       borderColor: 'line',
       bg: 'card',
-      rounded: '12px',
+      rounded: '8px',
       fontSize: '12px',
       fontWeight: 600,
       color: 'ink-2',

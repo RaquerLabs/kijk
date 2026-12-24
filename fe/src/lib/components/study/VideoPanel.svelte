@@ -37,13 +37,16 @@
   const panel = css({
     display: 'grid',
     gridTemplateColumns: '96px minmax(0, 1fr) 60px',
-    gridTemplateAreas: '"controls video speed"',
+    gridTemplateRows: 'auto 1fr',
+    gridTemplateAreas: '"controls video speed" "meta video ."',
     alignItems: 'start',
-    gap: '14px',
+    columnGap: '14px',
+    rowGap: '12px',
     p: '14px 16px 16px',
     _mobile: {
       gridTemplateColumns: 'minmax(0, 1fr) auto',
-      gridTemplateAreas: '"controls speed" "video video"',
+      gridTemplateRows: 'auto',
+      gridTemplateAreas: '"controls speed" "video video" "meta meta"',
       columnGap: '6px',
       rowGap: '10px',
       p: '12px'
@@ -87,6 +90,25 @@
 
   const language = $derived(LANGUAGES.find((item) => item.code === languageCode));
   const captionKind = $derived(captionSource.toLowerCase().includes('auto') ? 'Auto' : 'Manual');
+
+  const captionLabel = css({
+    gridArea: 'meta',
+    alignSelf: 'end',
+    justifySelf: 'start',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    px: '4px',
+    fontSize: '11.5px',
+    fontWeight: 600,
+    lineHeight: 1.2,
+    color: 'muted',
+    whiteSpace: 'nowrap',
+    _mobile: {
+      justifySelf: 'center',
+      mt: '-2px'
+    }
+  });
 
   const speedGroup = css({
     gridArea: 'speed',
@@ -132,11 +154,16 @@
       >
         Words
       </Button>
-      <Button aria-label={`${languageLabel(languageCode)} · ${captionSource}`}>
-        {language?.flag}
-        {captionKind}
-      </Button>
     </div>
+
+    <span
+      class={captionLabel}
+      title={`${languageLabel(languageCode)} · ${captionSource}`}
+      aria-label={`${languageLabel(languageCode)} · ${captionSource}`}
+    >
+      {#if language?.flag}<span aria-hidden="true">{language.flag}</span>{/if}
+      <span>{captionKind}</span>
+    </span>
 
     <div class={videoColumn}>
       <h1 class={titleStyle}>{title}</h1>

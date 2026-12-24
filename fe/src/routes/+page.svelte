@@ -30,10 +30,10 @@
 </script>
 
 <svelte:head>
-  <title>Kijk — Learn Dutch from YouTube</title>
+  <title>Kijk — Leraning languages from YouTube</title>
   <meta
     name="description"
-    content="Paste a Dutch YouTube video and follow every word as it’s spoken. Click any word to see what it means in that sentence."
+    content="Paste a YouTube video and follow every word as it’s spoken. Click any word to see what it means in that sentence."
   />
 </svelte:head>
 
@@ -100,7 +100,7 @@
             boxShadow: '0 0 0 3px token(colors.accent-wash)'
           })}
         ></span>
-        Learn Dutch from YouTube
+        Learn Languages from YouTube
       </p>
 
       <h1
@@ -138,7 +138,7 @@
           }
         })}
       >
-        Paste a Dutch YouTube video and follow every word as it’s spoken. Not sure about a word?
+        Paste a YouTube video and follow every word as it’s spoken. Not sure about a word?
         Click it — the meaning is right there, in this sentence.
       </p>
 

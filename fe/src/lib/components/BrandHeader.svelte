@@ -20,8 +20,9 @@
   class={css({
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     gap: '14px',
+    width: "full",
     p: '20px 32px',
     minH: '68px',
     _mobile: {
@@ -31,5 +32,4 @@
   })}
 >
   <Brand />
-  <span class={protoTag}>Design prototype</span>
 </header>

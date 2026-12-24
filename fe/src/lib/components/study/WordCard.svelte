@@ -56,14 +56,14 @@
 
   const cardClose = css({
     position: 'absolute',
-    top: '13px',
-    right: '13px',
+    top: '4px',
+    right: '4px',
     zIndex: 6,
     w: '28px',
     h: '28px',
     border: '0',
     rounded: '8px',
-    bg: 'rgba(243, 238, 228, 0.8)',
+    // bg: 'rgba(243, 238, 228, 0.8)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -74,12 +74,12 @@
       color: 'accent-deep'
     },
     '& svg': {
-      w: '12px',
-      h: '12px'
+      w: '18px',
+      h: '18px'
     },
     _mobile: {
-      top: '15px',
-      right: '15px'
+      top: '8px',
+      right: '8px'
     }
   });
 
@@ -144,7 +144,7 @@
     bg: 'card-lift',
     border: '1px solid',
     borderColor: 'rgba(213, 201, 183, 0.92)',
-    rounded: '22px',
+    rounded: '8px',
     boxShadow: 'card',
     p: '17px 20px 19px',
     maxH: 'min(72vh, 560px)',
@@ -203,7 +203,6 @@
       gap: '9px',
       flexWrap: 'wrap',
       mb: '14px',
-      pr: '22px'
     })}
   >
     <h3
@@ -259,7 +258,7 @@
   <div
     class={css({
       bg: 'paper',
-      rounded: '14px',
+      rounded: '8px',
       p: '12px 14px 13px',
       mb: '12px'
     })}
@@ -301,7 +300,7 @@
         '& mark': {
           bg: 'accent',
           color: 'white',
-          rounded: '5px',
+          rounded: '8px',
           p: '1px 4px',
           m: '0 1px',
           fontWeight: 500
@@ -384,7 +383,7 @@
       gap: '8px',
       border: '1px solid',
       borderColor: 'ink',
-      rounded: '13px',
+      rounded: '8px',
       bg: 'ink',
       color: 'white',
       fontWeight: 700,
