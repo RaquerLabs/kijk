@@ -185,11 +185,13 @@
   const hints = css({
     flex: 'none',
     mt: '4px',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
     h: '36px',
-    display: 'inline-flex',
-    alignItems: 'center',
     fontSize: '10.5px',
     fontWeight: 600,
+    lineHeight: 1.35,
     color: 'muted',
     whiteSpace: 'nowrap',
     _mobile: {
@@ -337,8 +339,10 @@
         </div>
       </div>
 
-      <span class={hints}>0–9 replay</span>
-      <span class={hints}>Ctrl+Space adds</span>
+      <div class={hints}>
+        <span>0–9 replay</span>
+        <span>Ctrl+Space adds</span>
+      </div>
     </div>
   </div>
 </Card>

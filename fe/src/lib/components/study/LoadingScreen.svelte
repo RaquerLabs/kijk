@@ -55,7 +55,7 @@
     bg: 'rgba(255, 252, 246, 0.78)',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '28px',
+    rounded: '8px',
     p: '16px 16px 26px',
     boxShadow: 'lg',
     backdropFilter: 'blur(10px)'
@@ -64,7 +64,7 @@
   const loadThumb = css({
     position: 'relative',
     aspectRatio: '16 / 8.4',
-    rounded: '18px',
+    rounded: '8px',
     overflow: 'hidden',
     bg: '#1d1d1d',
     mb: '22px'
@@ -93,7 +93,7 @@
     fontSize: '11.5px',
     fontWeight: 600,
     p: '4px 8px',
-    rounded: '7px'
+    rounded: '8px'
   });
 
   const spinner = css({

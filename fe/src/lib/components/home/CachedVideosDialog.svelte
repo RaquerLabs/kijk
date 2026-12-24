@@ -68,11 +68,11 @@
     bg: 'card',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '26px',
+    rounded: '8px',
     boxShadow: 'lg',
     overflow: 'hidden',
     _mobile: {
-      rounded: '22px'
+      rounded: '8px'
     }
   });
 
@@ -137,7 +137,7 @@
     p: '9px',
     border: '1px solid',
     borderColor: 'transparent',
-    rounded: '16px',
+    rounded: '8px',
     bg: 'transparent',
     transition: 'background 0.15s, border-color 0.15s, transform 0.15s',
     _hover: {
@@ -156,7 +156,7 @@
     flex: 'none',
     w: '124px',
     aspectRatio: '16 / 9',
-    rounded: '11px',
+    rounded: '8px',
     overflow: 'hidden',
     bg: 'paper-deep',
     _mobile: {
@@ -180,7 +180,7 @@
     fontSize: '10.5px',
     fontWeight: 600,
     p: '2px 5px',
-    rounded: '5px'
+    rounded: '8px'
   });
 
   const itemBody = css({

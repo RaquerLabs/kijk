@@ -207,7 +207,7 @@
         justifyContent: 'center',
         w: '22px',
         h: '22px',
-        rounded: 'full',
+        rounded: '8px',
         bg: 'ink',
         color: 'white',
         '& svg': {
