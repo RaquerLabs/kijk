@@ -24,23 +24,78 @@
 
   const full = $derived(!canAddStop);
 
+  let stopListEl = $state<HTMLDivElement>();
+  let canScrollLeft = $state(false);
+  let canScrollRight = $state(false);
+
+  function updateScrollFade() {
+    if (!stopListEl) {
+      canScrollLeft = false;
+      canScrollRight = false;
+      return;
+    }
+    const { scrollLeft, scrollWidth, clientWidth } = stopListEl;
+    canScrollLeft = scrollLeft > 1;
+    canScrollRight = scrollLeft + clientWidth < scrollWidth - 1;
+  }
+
+  function handleWheel(event: WheelEvent) {
+    if (!stopListEl || stopListEl.scrollWidth <= stopListEl.clientWidth) return;
+    if (event.deltaY === 0 || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    stopListEl.scrollLeft += event.deltaY;
+  }
+
+  function scrollChipIntoView(index: number) {
+    if (!stopListEl || index < 0) return;
+    const chip = stopListEl.children[index] as HTMLElement | undefined;
+    if (!chip) return;
+    const left = chip.offsetLeft;
+    const right = left + chip.offsetWidth;
+    const viewLeft = stopListEl.scrollLeft;
+    const viewRight = viewLeft + stopListEl.clientWidth;
+    if (left < viewLeft) {
+      stopListEl.scrollTo({ left: Math.max(0, left - 12), behavior: 'smooth' });
+    } else if (right > viewRight) {
+      stopListEl.scrollTo({ left: right - stopListEl.clientWidth + 12, behavior: 'smooth' });
+    }
+  }
+
+  $effect(() => {
+    void stops.length;
+    updateScrollFade();
+    if (!stopListEl) return;
+    const observer = new ResizeObserver(updateScrollFade);
+    observer.observe(stopListEl);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    if (freshIndex >= 0) scrollChipIntoView(freshIndex);
+  });
+
+  $effect(() => {
+    if (firingIndex >= 0) scrollChipIntoView(firingIndex);
+  });
+
   const body = css({
-    p: '0 14px 12px'
+    p: '0 14px 6px'
   });
 
   const topRow = css({
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: '10px',
-    pt: '8px'
+    pt: '4px'
   });
 
   const addButton = css({
     flex: 'none',
+    mt: '4px',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
-    h: '34px',
+    h: '36px',
     px: '10px',
     border: '1px solid',
     borderColor: 'rgba(228, 87, 46, 0.28)',
@@ -73,20 +128,55 @@
     }
   });
 
-  const stopList = css({
+  const stopListWrap = css({
+    position: 'relative',
     flex: 1,
     minW: 0,
+    '&::before, &::after': {
+      content: '""',
+      position: 'absolute',
+      top: '2px',
+      h: '40px',
+      w: '24px',
+      pointerEvents: 'none',
+      zIndex: 1,
+      opacity: 0,
+      transition: 'opacity 0.15s'
+    },
+    '&::before': {
+      left: 0,
+      background: 'linear-gradient(to right, token(colors.card), transparent)'
+    },
+    '&::after': {
+      right: 0,
+      background: 'linear-gradient(to left, token(colors.card), transparent)'
+    },
+    '&[data-fade-left="true"]::before': {
+      opacity: 1
+    },
+    '&[data-fade-right="true"]::after': {
+      opacity: 1
+    }
+  });
+
+  const stopList = css({
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     gap: '7px',
     overflowX: 'auto',
+    overflowY: 'hidden',
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin',
-    pb: '2px'
+    scrollbarColor: '#D8CFBF transparent',
+    p: '4px 2px 6px'
   });
 
   const empty = css({
     m: 0,
+    h: '36px',
+    display: 'inline-flex',
+    alignItems: 'center',
     fontSize: '12px',
     color: 'muted',
     whiteSpace: 'nowrap'
@@ -94,6 +184,10 @@
 
   const hints = css({
     flex: 'none',
+    mt: '4px',
+    h: '36px',
+    display: 'inline-flex',
+    alignItems: 'center',
     fontSize: '10.5px',
     fontWeight: 600,
     color: 'muted',
@@ -202,41 +296,49 @@
         <span>Add stop</span>
       </button>
 
-      <div class={stopList}>
-        {#if stops.length === 0}
-          <p class={empty}>No stops yet — press Ctrl + Space</p>
-        {:else}
-          {#each stops as time, index (index)}
-            <div
-              class={stopChip}
-              data-firing={firingIndex === index}
-              data-fresh={freshIndex === index}
-            >
-              <button
-                type="button"
-                class={stopJump}
-                title={`Replay from ${fmtTimeMs(time)} (press ${index})`}
-                aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-                onclick={() => onReplay(index)}
+      <div class={stopListWrap} data-fade-left={canScrollLeft} data-fade-right={canScrollRight}>
+        <div
+          bind:this={stopListEl}
+          class={stopList}
+          onscroll={updateScrollFade}
+          onwheel={handleWheel}
+        >
+          {#if stops.length === 0}
+            <p class={empty}>No stops yet — press Ctrl + Space</p>
+          {:else}
+            {#each stops as time, index (index)}
+              <div
+                class={stopChip}
+                data-firing={firingIndex === index}
+                data-fresh={freshIndex === index}
               >
-                <span class={stopIndex} data-stop-index>{index}</span>
-                <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
-              </button>
-              <button
-                type="button"
-                class={stopX}
-                aria-label={`Delete stop ${index} at ${fmtTimeMs(time)}`}
-                title="Delete stop"
-                onclick={() => onRemove(index)}
-              >
-                <X strokeWidth={2.6} />
-              </button>
-            </div>
-          {/each}
-        {/if}
+                <button
+                  type="button"
+                  class={stopJump}
+                  title={`Replay from ${fmtTimeMs(time)} (press ${index})`}
+                  aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
+                  onclick={() => onReplay(index)}
+                >
+                  <span class={stopIndex} data-stop-index>{index}</span>
+                  <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
+                </button>
+                <button
+                  type="button"
+                  class={stopX}
+                  aria-label={`Delete stop ${index} at ${fmtTimeMs(time)}`}
+                  title="Delete stop"
+                  onclick={() => onRemove(index)}
+                >
+                  <X strokeWidth={2.6} />
+                </button>
+              </div>
+            {/each}
+          {/if}
+        </div>
       </div>
 
-      <span class={hints}>0–9 replay · Ctrl+Space adds</span>
+      <span class={hints}>0–9 replay</span>
+      <span class={hints}>Ctrl+Space adds</span>
     </div>
   </div>
 </Card>
