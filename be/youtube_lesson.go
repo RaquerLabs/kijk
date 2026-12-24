@@ -12,85 +12,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 )
 
-const (
-	lessonFetchTimeout  = 60 * time.Second
-	defaultLanguageCode = "en"
-)
-
-var (
-	videoIDPattern      = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
-	errYouTubeRateLimit = errors.New("youtube rate limited caption download")
-)
-
-type lessonLanguage struct {
-	Code          string
-	Name          string
-	PreferredTags []string
-}
-
-var supportedLanguages = map[string]lessonLanguage{
-	"zh": {
-		Code:          "zh",
-		Name:          "Chinese",
-		PreferredTags: []string{"zh", "zh-orig", "zh-hans", "zh-cn", "zh-sg", "zh-hant", "zh-tw", "zh-hk"},
-	},
-	"nl": {
-		Code:          "nl",
-		Name:          "Dutch",
-		PreferredTags: []string{"nl", "nl-orig", "nl-nl", "nl-be"},
-	},
-	"en": {
-		Code:          "en",
-		Name:          "English",
-		PreferredTags: []string{"en", "en-orig", "en-us", "en-gb"},
-	},
-}
-
-type ytCaptionFormat struct {
-	Ext string `json:"ext"`
-	URL string `json:"url"`
-}
-
-type ytVideoInfo struct {
-	ID                string                       `json:"id"`
-	Title             string                       `json:"title"`
-	Channel           string                       `json:"channel"`
-	Uploader          string                       `json:"uploader"`
-	Duration          float64                      `json:"duration"`
-	Subtitles         map[string][]ytCaptionFormat `json:"subtitles"`
-	AutomaticCaptions map[string][]ytCaptionFormat `json:"automatic_captions"`
-}
-
-type captionChoice struct {
-	Language string
-	Source   string
-	URL      string
-}
-
-type lessonResponse struct {
-	VideoID       string          `json:"videoId"`
-	Title         string          `json:"title"`
-	Channel       string          `json:"channel"`
-	Duration      float64         `json:"duration"`
-	Language      string          `json:"language"`
-	LanguageCode  string          `json:"languageCode"`
-	CaptionSource string          `json:"captionSource"`
-	Captions      json.RawMessage `json:"captions"`
-	Cached        bool            `json:"cached"`
-}
-
 func handleLessonRequest(e *core.RequestEvent) error {
 	videoID := e.Request.PathValue("videoId")
 	if !videoIDPattern.MatchString(videoID) {
-		return writeLessonError(e, http.StatusBadRequest, "That is not a valid YouTube video ID.")
+		return writeAPIError(e, http.StatusBadRequest, "That is not a valid YouTube video ID.")
 	}
 
 	query := e.Request.URL.Query()
@@ -100,14 +31,14 @@ func handleLessonRequest(e *core.RequestEvent) error {
 	}
 	language, ok := supportedLanguages[languageCode]
 	if !ok {
-		return writeLessonError(e, http.StatusBadRequest, "Unsupported language.")
+		return writeAPIError(e, http.StatusBadRequest, "Unsupported language.")
 	}
 	cacheOnly := query.Get("cacheOnly") == "1"
 
 	cachedRecord, err := findCachedLesson(e.App, videoID, language.Code)
 	if err != nil {
 		e.App.Logger().Warn("cached lesson lookup failed", "videoId", videoID, "language", language.Code, "error", err)
-		return writeLessonError(e, http.StatusInternalServerError, "Could not read the cached lesson.")
+		return writeAPIError(e, http.StatusInternalServerError, "Could not read the cached lesson.")
 	}
 	if cachedRecord != nil {
 		cachedRecord, err = touchCachedLesson(e.App, cachedRecord)
@@ -126,7 +57,7 @@ func handleLessonRequest(e *core.RequestEvent) error {
 	info, err := fetchYouTubeInfo(ctx, videoID)
 	if err != nil {
 		e.App.Logger().Warn("youtube info fetch failed", "videoId", videoID, "error", err)
-		return writeLessonError(e, http.StatusBadGateway, "Could not reach YouTube for this video.")
+		return writeAPIError(e, http.StatusBadGateway, "Could not reach YouTube for this video.")
 	}
 
 	choices := captionChoices(info, language)
@@ -135,7 +66,7 @@ func handleLessonRequest(e *core.RequestEvent) error {
 		if available := availableCaptionLanguages(info); len(available) > 0 {
 			message = fmt.Sprintf("%s Available captions: %s.", message, strings.Join(available, ", "))
 		}
-		return writeLessonError(e, http.StatusUnprocessableEntity, message)
+		return writeAPIError(e, http.StatusUnprocessableEntity, message)
 	}
 
 	var captions json.RawMessage
@@ -155,9 +86,9 @@ func handleLessonRequest(e *core.RequestEvent) error {
 	if downloadErr != nil {
 		e.App.Logger().Warn("caption download failed", "videoId", videoID, "language", language.Code, "error", downloadErr)
 		if errors.Is(downloadErr, errYouTubeRateLimit) {
-			return writeLessonError(e, http.StatusTooManyRequests, "YouTube rate-limited transcript downloads. Please try again in a moment.")
+			return writeAPIError(e, http.StatusTooManyRequests, "YouTube rate-limited transcript downloads. Please try again in a moment.")
 		}
-		return writeLessonError(e, http.StatusBadGateway, "Could not download the transcript from YouTube.")
+		return writeAPIError(e, http.StatusBadGateway, "Could not download the transcript from YouTube.")
 	}
 
 	channel := info.Channel
@@ -181,10 +112,6 @@ func handleLessonRequest(e *core.RequestEvent) error {
 	}
 
 	return e.JSON(http.StatusOK, response)
-}
-
-func writeLessonError(e *core.RequestEvent, status int, message string) error {
-	return e.JSON(status, map[string]string{"error": message})
 }
 
 func fetchYouTubeInfo(ctx context.Context, videoID string) (ytVideoInfo, error) {
@@ -225,24 +152,32 @@ func captionChoices(info ytVideoInfo, language lessonLanguage) []captionChoice {
 	// audio and YouTube aggressively rate-limits them with HTTP 429.
 	choices := make([]captionChoice, 0, 2)
 	if trackLanguage, trackURL, ok := findJSON3Track(info.Subtitles, language, false); ok {
-		choices = append(choices, captionChoice{Language: trackLanguage, Source: "manual captions", URL: trackURL})
+		choices = append(choices, captionChoice{Language: trackLanguage, Source: captionSourceManual, URL: trackURL})
 	}
 	if trackLanguage, trackURL, ok := findJSON3Track(info.AutomaticCaptions, language, true); ok {
-		choices = append(choices, captionChoice{Language: trackLanguage, Source: "auto captions", URL: trackURL})
+		choices = append(choices, captionChoice{Language: trackLanguage, Source: captionSourceAuto, URL: trackURL})
 	}
 	return choices
 }
 
+func firstUsableJSON3URL(formats []ytCaptionFormat, skipAutoTranslated bool) (string, bool) {
+	for _, format := range formats {
+		isJSON3 := format.Ext == "json3" && format.URL != ""
+		if !isJSON3 {
+			continue
+		}
+		if skipAutoTranslated && isAutoTranslatedURL(format.URL) {
+			continue
+		}
+		return format.URL, true
+	}
+	return "", false
+}
+
 func findJSON3Track(tracks map[string][]ytCaptionFormat, language lessonLanguage, skipAutoTranslated bool) (string, string, bool) {
 	for _, trackLanguage := range languageTrackKeys(tracks, language) {
-		for _, format := range tracks[trackLanguage] {
-			if format.Ext != "json3" || format.URL == "" {
-				continue
-			}
-			if skipAutoTranslated && isAutoTranslatedURL(format.URL) {
-				continue
-			}
-			return trackLanguage, format.URL, true
+		if trackURL, ok := firstUsableJSON3URL(tracks[trackLanguage], skipAutoTranslated); ok {
+			return trackLanguage, trackURL, true
 		}
 	}
 	return "", "", false
@@ -260,18 +195,7 @@ func availableCaptionLanguages(info ytVideoInfo) []string {
 	seen := make(map[string]struct{})
 	addFrom := func(tracks map[string][]ytCaptionFormat, skipAutoTranslated bool) {
 		for tag, formats := range tracks {
-			hasValidJSON3 := false
-			for _, format := range formats {
-				if format.Ext != "json3" || format.URL == "" {
-					continue
-				}
-				if skipAutoTranslated && isAutoTranslatedURL(format.URL) {
-					continue
-				}
-				hasValidJSON3 = true
-				break
-			}
-			if !hasValidJSON3 {
+			if _, ok := firstUsableJSON3URL(formats, skipAutoTranslated); !ok {
 				continue
 			}
 			base := strings.SplitN(strings.ToLower(tag), "-", 2)[0]
@@ -343,7 +267,10 @@ func downloadCaptionJSON(ctx context.Context, videoID string, caption captionCho
 	if err == nil {
 		return body, nil
 	}
-	if directErr != nil && errors.Is(directErr, errYouTubeRateLimit) && !errors.Is(err, errYouTubeRateLimit) {
+
+	directWasRateLimited := directErr != nil && errors.Is(directErr, errYouTubeRateLimit)
+	fallbackWasRateLimited := errors.Is(err, errYouTubeRateLimit)
+	if directWasRateLimited && !fallbackWasRateLimited {
 		return nil, fmt.Errorf("%w: %v", errYouTubeRateLimit, err)
 	}
 	return nil, err
@@ -393,7 +320,7 @@ func downloadCaptionWithYtDlp(ctx context.Context, videoID string, caption capti
 		"--sub-format", "json3",
 		"-o", filepath.Join(tempDir, "%(id)s"),
 	}
-	if caption.Source == "manual captions" {
+	if caption.Source == captionSourceManual {
 		args = append(args, "--write-subs")
 	} else {
 		args = append(args, "--write-auto-subs")

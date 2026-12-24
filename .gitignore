@@ -11,3 +11,4 @@ be/tmp/
 be/pb_data/
 be/pb_public/*
 !be/pb_public/.gitkeep
+scripts/__pycache__/build_dictionary.cpython-312.pyc

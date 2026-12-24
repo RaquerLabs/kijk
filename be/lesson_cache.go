@@ -13,22 +13,6 @@ import (
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
-const (
-	cachedLessonCollection = "cached_lessons"
-	cachedLessonIndexSQL   = "CREATE UNIQUE INDEX `idx_cached_lessons_video_language` ON `cached_lessons` (`videoId`, `languageCode`)"
-)
-
-type cachedVideoSummary struct {
-	VideoID       string  `json:"videoId"`
-	LanguageCode  string  `json:"languageCode"`
-	Language      string  `json:"language"`
-	Title         string  `json:"title"`
-	Channel       string  `json:"channel"`
-	Duration      float64 `json:"duration"`
-	CaptionSource string  `json:"captionSource"`
-	LastAccessed  string  `json:"lastAccessedAt"`
-}
-
 func init() {
 	m.Register(func(app core.App) error {
 		if _, err := app.FindCollectionByNameOrId(cachedLessonCollection); err == nil {
@@ -116,7 +100,7 @@ func saveCachedLesson(app core.App, lesson lessonResponse) error {
 func handleCachedVideosRequest(e *core.RequestEvent) error {
 	records, err := e.App.FindAllRecords(cachedLessonCollection)
 	if err != nil {
-		return writeLessonError(e, http.StatusInternalServerError, "Could not read the cached videos.")
+		return writeAPIError(e, http.StatusInternalServerError, "Could not read the cached videos.")
 	}
 
 	sort.Slice(records, func(i, j int) bool {
