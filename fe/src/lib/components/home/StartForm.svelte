@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { ArrowRight, Play } from '@lucide/svelte';
+  import { ArrowRight, History } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { createStartForm } from '$lib/home/start-form.svelte';
 
-  let { onStart }: { onStart: (videoId: string) => void } = $props();
+  let {
+    onStart,
+    onOpenCached
+  }: {
+    onStart: (videoId: string) => void;
+    onOpenCached: () => void;
+  } = $props();
 
   let inputEl = $state<HTMLInputElement>();
   const form = createStartForm((videoId) => onStart(videoId), {
@@ -170,7 +176,7 @@
     color: 'muted'
   })}
 >
-  <span>No link handy?</span>
+  <span>Already prepared a lesson?</span>
   <button
     type="button"
     class={css({
@@ -192,7 +198,7 @@
         transform: 'translateY(-1px)'
       }
     })}
-    onclick={form.trySample}
+    onclick={onOpenCached}
   >
     <span
       class={css({
@@ -205,14 +211,13 @@
         bg: 'ink',
         color: 'white',
         '& svg': {
-          w: '9px',
-          h: '9px',
-          ml: '1px'
+          w: '11px',
+          h: '11px'
         }
       })}
     >
-      <Play fill="currentColor" strokeWidth={0} />
+      <History strokeWidth={2.2} />
     </span>
-    Try a sample lesson
+    Cached videos
   </button>
 </div>

@@ -1,8 +1,32 @@
 <script lang="ts">
   import { css } from 'styled-system/css';
   import { BrandHeader } from '$lib/components';
-  import { Features, StartForm } from '$lib/components/home';
+  import { CachedVideosDialog, Features, LanguagePicker, StartForm } from '$lib/components/home';
+  import {
+    DEFAULT_LANGUAGE_CODE,
+    isLanguageCode,
+    loadPreferredLanguage,
+    savePreferredLanguage,
+    type LanguageCode
+  } from '$lib/languages';
+  import type { CachedVideo } from '$lib/lesson';
   import { openLesson } from '$lib/navigation';
+
+  let language = $state<LanguageCode>(loadPreferredLanguage());
+  let cachedVideosOpen = $state(false);
+
+  function selectLanguage(code: LanguageCode) {
+    language = code;
+    savePreferredLanguage(code);
+  }
+
+  function openCachedVideo(video: CachedVideo) {
+    cachedVideosOpen = false;
+    const videoLanguage = isLanguageCode(video.languageCode)
+      ? video.languageCode
+      : DEFAULT_LANGUAGE_CODE;
+    openLesson(video.videoId, videoLanguage);
+  }
 </script>
 
 <svelte:head>
@@ -118,9 +142,18 @@
         Click it — the meaning is right there, in this sentence.
       </p>
 
-      <StartForm onStart={openLesson} />
+      <LanguagePicker value={language} onChange={selectLanguage} />
+
+      <StartForm
+        onStart={(videoId) => openLesson(videoId, language)}
+        onOpenCached={() => (cachedVideosOpen = true)}
+      />
     </div>
 
     <Features />
   </main>
 </section>
+
+{#if cachedVideosOpen}
+  <CachedVideosDialog onClose={() => (cachedVideosOpen = false)} onSelect={openCachedVideo} />
+{/if}

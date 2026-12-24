@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -36,6 +35,9 @@ export default defineConfig({
   server: {
     fs: {
       allow: ['styled-system']
+    },
+    proxy: {
+      '/api': 'http://127.0.0.1:8090'
     }
   },
 

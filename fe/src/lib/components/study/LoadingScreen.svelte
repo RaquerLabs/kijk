@@ -3,16 +3,39 @@
   import { Check } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { BrandHeader } from '$lib/components';
-  import { LESSON } from '$lib/lesson/sample';
-  import { LOADING_STEPS, createLoadingProgress } from '$lib/study/loading-progress.svelte';
+  import { fmtVideoLength, type Lesson } from '$lib/lesson';
+  import { loadingSteps, createLoadingProgress } from '$lib/study/loading-progress.svelte';
 
-  let { showNote, onDone }: { showNote: boolean; onDone: () => void } = $props();
+  let {
+    videoId,
+    lesson,
+    languageLabel,
+    error,
+    onDone,
+    onRetry,
+    onBack
+  }: {
+    videoId: string;
+    lesson: Lesson | null;
+    languageLabel: string;
+    error: string | null;
+    onDone: () => void;
+    onRetry: () => void;
+    onBack: () => void;
+  } = $props();
 
-  const progress = createLoadingProgress(() => onDone());
+  const progress = createLoadingProgress(() => {
+    if (!error) onDone();
+  });
   onMount(progress.start);
   onDestroy(progress.stop);
 
+  const loadingStepItems = $derived(loadingSteps(languageLabel));
+
   function stepState(index: number): 'done' | 'active' | undefined {
+    const allStepsDone = progress.completed >= loadingStepItems.length;
+    const waitingForLesson = allStepsDone && !lesson;
+    if (waitingForLesson && index === loadingStepItems.length - 1) return 'active';
     if (index < progress.completed) return 'done';
     if (index === progress.completed) return 'active';
     return undefined;
@@ -176,11 +199,43 @@
     }
   });
 
-  const loadNote = css({
-    m: '14px 8px 0',
-    fontSize: '12px',
-    color: 'muted',
-    lineHeight: 1.45
+  const errorActions = css({
+    display: 'flex',
+    justifyContent: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+    m: '18px 8px 0'
+  });
+
+  const retryBtn = css({
+    border: '0',
+    bg: 'ink',
+    color: 'white',
+    rounded: 'full',
+    fontWeight: 700,
+    fontSize: '13.5px',
+    p: '10px 16px',
+    transition: 'background 0.15s, transform 0.15s',
+    _hover: {
+      bg: '#000',
+      transform: 'translateY(-1px)'
+    }
+  });
+
+  const backBtn = css({
+    border: '1px solid',
+    borderColor: 'line',
+    bg: 'card',
+    color: 'ink-2',
+    rounded: 'full',
+    fontWeight: 600,
+    fontSize: '13.5px',
+    p: '10px 16px',
+    transition: 'background 0.15s, color 0.15s',
+    _hover: {
+      bg: 'paper',
+      color: 'ink'
+    }
   });
 </script>
 
@@ -205,33 +260,46 @@
   <main class={loadingMain}>
     <div class={loadCard}>
       <div class={loadThumb}>
-        <img
-          class={thumbImg}
-          src={`https://i.ytimg.com/vi/${LESSON.videoId}/maxresdefault.jpg`}
-          alt=""
-        />
+        <img class={thumbImg} src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`} alt="" />
         <div class={thumbShade}></div>
-        <span class={durChip}>{LESSON.videoLength}</span>
-        <span class={spinner} aria-hidden="true"></span>
+        {#if lesson}
+          <span class={durChip}>{fmtVideoLength(lesson.duration)}</span>
+        {/if}
+        {#if !error}
+          <span class={spinner} aria-hidden="true"></span>
+        {/if}
       </div>
 
-      <p class={loadKicker}>Preparing your lesson</p>
-      <h2 class={loadTitle}>{LESSON.title}</h2>
-      <p class={loadSub}>{LESSON.channel} · {LESSON.language}</p>
+      {#if error}
+        <p class={loadKicker}>Could not prepare this lesson</p>
+        <h2 class={loadTitle}>{lesson?.title ?? 'Lesson unavailable'}</h2>
+        <p class={loadSub} role="alert">{error}</p>
 
-      <div class={steps} aria-live="polite">
-        {#each LOADING_STEPS as label, index (label)}
-          <div class={step} data-state={stepState(index)}>
-            <span class={stepIco} data-step-ico>
-              <Check strokeWidth={3} />
-            </span>
-            <span>{label}</span>
-          </div>
-        {/each}
-      </div>
+        <div class={errorActions}>
+          <button type="button" class={retryBtn} onclick={onRetry}>Try again</button>
+          <button type="button" class={backBtn} onclick={onBack}>New video</button>
+        </div>
+      {:else}
+        <p class={loadKicker}>Preparing your lesson</p>
+        <h2 class={loadTitle}>{lesson?.title ?? 'Fetching from YouTube'}</h2>
+        <p class={loadSub}>
+          {#if lesson}
+            {lesson.channel} · {lesson.language}
+          {:else}
+            Checking {languageLabel} captions
+          {/if}
+        </p>
 
-      {#if showNote}
-        <p class={loadNote}>Design prototype: this preview opens the sample lesson.</p>
+        <div class={steps} aria-live="polite">
+          {#each loadingStepItems as label, index (label)}
+            <div class={step} data-state={stepState(index)}>
+              <span class={stepIco} data-step-ico>
+                <Check strokeWidth={3} />
+              </span>
+              <span>{label}</span>
+            </div>
+          {/each}
+        </div>
       {/if}
     </div>
   </main>

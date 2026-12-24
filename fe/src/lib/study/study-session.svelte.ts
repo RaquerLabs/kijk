@@ -1,18 +1,18 @@
 import { SvelteSet } from 'svelte/reactivity';
 import {
-  DURATION,
-  LESSON,
-  MAX_STOPS,
-  TOKENS,
   dictForWord,
+  fetchCachedLesson,
+  fetchLesson,
   fmtTimeMs,
+  MAX_STOPS,
   timeToToken,
   type DictionaryEntry,
+  type Lesson,
   type LessonLine,
   type SavedWord,
   type Token
-} from '$lib/lesson/sample';
-import type { StudyView, WordCardPosition } from './types';
+} from '$lib/lesson';
+import type { PlayerState, StudyView, WordCardPosition } from './types';
 
 const MOBILE_BREAKPOINT = 720;
 const CARD_WIDTH = 372;
@@ -20,16 +20,21 @@ const CARD_GAP = 13;
 const VIEWPORT_MARGIN = 10;
 const ARROW_MIN_LEFT = 18;
 const ARROW_MAX_LEFT = CARD_WIDTH - 26;
+const ARROW_SEEK_CHAIN_MS = 500;
+const ARROW_SEEK_INTERVAL_MS = 160;
 
 export interface StudySession {
   readonly loading: boolean;
-  readonly playing: boolean;
+  readonly loadError: string | null;
+  readonly loadGeneration: number;
+  readonly lesson: Lesson | null;
+  readonly duration: number;
   readonly currentTime: number;
   readonly rate: number;
   readonly activeIdx: number;
   readonly currentLine: number;
   readonly selectedIdx: number;
-  readonly wordsPanelOpen: boolean;
+  readonly wordsModalOpen: boolean;
   readonly showJump: boolean;
   readonly stops: number[];
   readonly savedWords: SavedWord[];
@@ -43,10 +48,11 @@ export interface StudySession {
   readonly savedKeys: Set<string>;
   readonly canAddStop: boolean;
 
-  enterStudy(): void;
+  startLoading(videoId: string, languageCode: string, showLoading?: boolean): void;
+  retryLoading(): void;
+  requestEnterStudy(): void;
+  handlePlayerState(state: PlayerState): void;
   destroy(): void;
-  togglePlayback(): void;
-  handleSeek(time: number): void;
   setRate(next: number): void;
   selectWord(index: number, element: HTMLElement): void;
   closeCard(): void;
@@ -55,7 +61,7 @@ export interface StudySession {
   addStopAtCurrent(): void;
   replayStop(index: number): void;
   removeStop(index: number): void;
-  toggleWordsPanel(): void;
+  toggleWordsModal(): void;
   handleWindowResize(): void;
   handleWindowScroll(): void;
   handleWindowClick(event: MouseEvent): void;
@@ -67,14 +73,22 @@ export interface StudySession {
 }
 
 export function createStudySession(view: StudyView): StudySession {
-  let loading = $state(true);
-  let playing = $state(false);
+  let loading = $state(false);
+  let loadError = $state<string | null>(null);
+  let loadGeneration = $state(0);
+  let lesson = $state<Lesson | null>(null);
+
   let currentTime = $state(0);
+  let playerState: PlayerState = 'unstarted';
+  let arrowSeekTarget: number | null = null;
+  let arrowSeekAt = 0;
+  let arrowSeekLastSentAt = 0;
+  let arrowSeekTimer: ReturnType<typeof setTimeout> | undefined;
   let rate = $state(1);
   let activeIdx = $state(-1);
   let currentLine = $state(-1);
   let selectedIdx = $state(-1);
-  let wordsPanelOpen = $state(false);
+  let wordsModalOpen = $state(false);
   let autoScroll = true;
   let showJump = $state(false);
   let stops = $state<number[]>([]);
@@ -85,28 +99,128 @@ export function createStudySession(view: StudyView): StudySession {
   let cardPos = $state<WordCardPosition | null>(null);
 
   let selectedEl: HTMLElement | null = null;
-  let playStartPerf = 0;
-  let playStartTime = 0;
   let suppressScrollOnce = false;
+  let suppressCardCloseOnPlay = false;
+  let enterRequested = false;
+  let activeVideoId = '';
+  let activeLanguageCode = '';
   let rafId: number | undefined;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let snippetTimer: ReturnType<typeof setTimeout> | undefined;
   let freshTimer: ReturnType<typeof setTimeout> | undefined;
   let firingTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const selectedToken = $derived(selectedIdx >= 0 ? TOKENS[selectedIdx] : undefined);
-  const selectedLine = $derived(selectedToken ? LESSON.lines[selectedToken.line] : undefined);
+  const selectedToken = $derived(
+    lesson && selectedIdx >= 0 ? lesson.tokens[selectedIdx] : undefined
+  );
+  const selectedLine = $derived(
+    lesson && selectedToken ? lesson.lines[selectedToken.line] : undefined
+  );
   const selectedEntry = $derived(selectedToken ? dictForWord(selectedToken.w) : undefined);
   const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
 
+  function startLoading(videoId: string, languageCode: string, showLoading = false) {
+    const generation = ++loadGeneration;
+    activeVideoId = videoId;
+    activeLanguageCode = languageCode;
+    loading = showLoading;
+    loadError = null;
+    lesson = null;
+    enterRequested = false;
+
+    if (showLoading) {
+      void loadUncachedLesson(videoId, languageCode, generation);
+      return;
+    }
+    void checkCacheAndLoad(videoId, languageCode, generation);
+  }
+
+  async function checkCacheAndLoad(videoId: string, languageCode: string, generation: number) {
+    try {
+      const cachedLesson = await fetchCachedLesson(videoId, languageCode);
+      if (generation !== loadGeneration) return;
+
+      if (cachedLesson) {
+        lesson = cachedLesson;
+        beginStudy();
+        return;
+      }
+
+      loading = true;
+      void loadUncachedLesson(videoId, languageCode, generation);
+    } catch (error) {
+      if (generation !== loadGeneration) return;
+      loading = true;
+      loadError = error instanceof Error ? error.message : 'Could not load this lesson.';
+    }
+  }
+
+  async function loadUncachedLesson(videoId: string, languageCode: string, generation: number) {
+    try {
+      const result = await fetchLesson(videoId, languageCode);
+      if (generation !== loadGeneration) return;
+
+      lesson = result;
+      loading = true;
+      if (enterRequested) beginStudy();
+    } catch (error) {
+      if (generation !== loadGeneration) return;
+      loading = true;
+      loadError = error instanceof Error ? error.message : 'Could not load this lesson.';
+    }
+  }
+
+  function retryLoading() {
+    if (!activeVideoId) return;
+    startLoading(activeVideoId, activeLanguageCode, true);
+  }
+
+  function requestEnterStudy() {
+    if (loadError) return;
+    if (!lesson) {
+      enterRequested = true;
+      return;
+    }
+    beginStudy();
+  }
+
+  function beginStudy() {
+    enterRequested = false;
+    closeCard();
+    wordsModalOpen = false;
+    stops = [];
+    playerState = 'unstarted';
+    arrowSeekTarget = null;
+    arrowSeekLastSentAt = 0;
+    clearTimeout(arrowSeekTimer);
+    arrowSeekTimer = undefined;
+    rate = 1;
+    currentTime = 0;
+    activeIdx = -1;
+    currentLine = -1;
+    selectedIdx = -1;
+    selectedEl = null;
+    cardPos = null;
+    autoScroll = true;
+    suppressScrollOnce = false;
+    suppressCardCloseOnPlay = false;
+    showJump = false;
+    toastMsg = '';
+    loadError = null;
+    loading = false;
+
+    updateAt(0);
+    if (rafId === undefined) rafId = requestAnimationFrame(tick);
+  }
+
   function updateAt(time: number) {
-    if (!Number.isFinite(time)) return;
+    if (!Number.isFinite(time) || !lesson) return;
 
     currentTime = Math.max(0, time);
-    const idx = timeToToken(currentTime);
+    const idx = timeToToken(lesson.tokens, currentTime);
     if (idx < 0) return;
 
-    const token = TOKENS[idx];
+    const token = lesson.tokens[idx];
     const ms = currentTime * 1000;
     const isWithinWord = ms >= token.s * 1000 && ms < token.e * 1000;
     activeIdx = isWithinWord ? idx : -1;
@@ -126,53 +240,79 @@ export function createStudySession(view: StudyView): StudySession {
     showJump = false;
   }
 
-  function simTime() {
-    if (!playing) return currentTime;
-    const elapsedSeconds = (performance.now() - playStartPerf) / 1000;
-    const time = playStartTime + elapsedSeconds * rate;
-    return Math.max(0, Math.min(DURATION, time));
-  }
-
-  function startPlayback(keepCard = false, fromTime = false) {
-    if (playing) return;
-
-    const isAtEnd = currentTime >= DURATION - 0.03;
-    if (isAtEnd && !fromTime) currentTime = 0;
-
-    playing = true;
-    playStartPerf = performance.now();
-    playStartTime = currentTime;
-    if (!keepCard) closeCard();
-  }
-
-  function pausePlayback() {
-    if (!playing) return;
-    currentTime = simTime();
-    playing = false;
-    updateAt(currentTime);
+  function tick() {
+    if (!loading && lesson) {
+      updateAt(view.playerCurrentTime());
+    }
+    rafId = requestAnimationFrame(tick);
   }
 
   function seekTo(time: number) {
-    const target = Math.max(0, Math.min(DURATION, time));
+    const maxDuration = lesson?.duration ?? 0;
+    const target = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, time)) : Math.max(0, time);
+
     currentTime = target;
-    if (playing) {
-      playStartPerf = performance.now();
-      playStartTime = target;
-    }
     updateAt(target);
+    view.playerSeekTo(target);
   }
 
-  function tick() {
-    if (playing) {
-      const time = simTime();
-      updateAt(time);
-      if (time >= DURATION) {
-        playing = false;
-        closeCard();
-        toast('End of sample · open on YouTube for the full clip');
-      }
+  function pausePlayback() {
+    view.playerPause();
+  }
+
+  function seekBySeconds(deltaSeconds: number) {
+    const playerTime = view.playerCurrentTime();
+    const now = performance.now();
+    const hasRecentArrowSeek = arrowSeekTarget !== null && now - arrowSeekAt < ARROW_SEEK_CHAIN_MS;
+    const chainedTarget = hasRecentArrowSeek ? arrowSeekTarget : null;
+    const baseTime = chainedTarget ?? playerTime;
+    arrowSeekTarget = Math.max(0, baseTime + deltaSeconds);
+    arrowSeekAt = now;
+    closeCard();
+
+    if (arrowSeekTimer !== undefined) return;
+
+    const elapsedSinceSend = now - arrowSeekLastSentAt;
+    if (elapsedSinceSend >= ARROW_SEEK_INTERVAL_MS) {
+      sendArrowSeek();
+      return;
     }
-    rafId = requestAnimationFrame(tick);
+
+    // Coalesce held-key repeats: YouTube drops seek/cue calls sent closer than its load latency.
+    arrowSeekTimer = setTimeout(() => {
+      arrowSeekTimer = undefined;
+      sendArrowSeek();
+    }, ARROW_SEEK_INTERVAL_MS - elapsedSinceSend);
+  }
+
+  function sendArrowSeek() {
+    if (arrowSeekTarget === null) return;
+    arrowSeekLastSentAt = performance.now();
+    if (playerState !== 'playing') view.playerPause();
+    seekTo(arrowSeekTarget);
+  }
+
+  function handlePlayerState(state: PlayerState) {
+    playerState = state;
+
+    if (state === 'playing') {
+      if (suppressCardCloseOnPlay) {
+        suppressCardCloseOnPlay = false;
+      } else {
+        closeCard();
+      }
+      return;
+    }
+
+    if (state === 'ended') {
+      closeCard();
+      toast('End of video');
+    }
+  }
+
+  function setRate(next: number) {
+    rate = next;
+    view.playerSetRate(next);
   }
 
   function addStopAt(time: number) {
@@ -181,7 +321,8 @@ export function createStudySession(view: StudyView): StudySession {
       return;
     }
 
-    const clamped = Math.max(0, Math.min(DURATION, time));
+    const maxDuration = lesson?.duration ?? 0;
+    const clamped = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, time)) : Math.max(0, time);
     const rounded = Math.round(clamped * 1000) / 1000;
     stops.push(rounded);
 
@@ -247,42 +388,21 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function selectWord(index: number, element: HTMLElement) {
-    const token = TOKENS[index];
+    const token = lesson?.tokens[index];
     if (!token) return;
 
     selectedIdx = index;
     selectedEl = element;
-    wordsPanelOpen = false;
+    wordsModalOpen = false;
 
     // Seeking to the word must not jump the transcript away from it.
     suppressScrollOnce = true;
-    pausePlayback();
     seekTo(token.s + 0.012);
+    view.playerPause();
     suppressScrollOnce = false;
 
     cardPos = null;
     requestAnimationFrame(positionCard);
-  }
-
-  function togglePlayback() {
-    if (playing) pausePlayback();
-    else startPlayback(false);
-  }
-
-  function handleSeek(time: number) {
-    closeCard();
-    if (playing) pausePlayback();
-    seekTo(time);
-  }
-
-  function setRate(next: number) {
-    const current = simTime();
-    rate = next;
-    if (playing) {
-      currentTime = current;
-      playStartPerf = performance.now();
-      playStartTime = current;
-    }
   }
 
   function handleTranscriptScroll() {
@@ -298,7 +418,7 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function addStopAtCurrent() {
-    addStopAt(simTime());
+    addStopAt(view.playerCurrentTime());
   }
 
   function removeStop(index: number) {
@@ -316,11 +436,11 @@ export function createStudySession(view: StudyView): StudySession {
     if (time === undefined) return;
 
     closeCard();
-    wordsPanelOpen = false;
+    wordsModalOpen = false;
     autoScroll = true;
     showJump = false;
     seekTo(time);
-    startPlayback(false, true);
+    view.playerPlay();
 
     firingIndex = index;
     clearTimeout(firingTimer);
@@ -329,8 +449,8 @@ export function createStudySession(view: StudyView): StudySession {
     }, 700);
   }
 
-  function toggleWordsPanel() {
-    wordsPanelOpen = !wordsPanelOpen;
+  function toggleWordsModal() {
+    wordsModalOpen = !wordsModalOpen;
   }
 
   function handleWindowResize() {
@@ -346,8 +466,8 @@ export function createStudySession(view: StudyView): StudySession {
     const target = event.target as HTMLElement | null;
     if (!target) return;
 
-    const clickedWordsUi = target.closest('[data-words-panel], [data-words-btn]');
-    if (!clickedWordsUi) wordsPanelOpen = false;
+    const clickedWordsUi = target.closest('[data-words-modal], [data-words-btn]');
+    if (!clickedWordsUi) wordsModalOpen = false;
 
     const clickedCard = view.wordCardContains(target);
     const clickedWord = target.closest('[data-word]');
@@ -355,21 +475,43 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (loading || event.repeat) return;
+    if (loading || !lesson) return;
 
-    const isAddStopShortcut =
-      event.ctrlKey &&
-      !event.altKey &&
-      !event.metaKey &&
-      (event.code === 'Space' || event.key === ' ');
+    const isSpaceKey = event.code === 'Space' || event.key === ' ';
+    const isAddStopShortcut = event.ctrlKey && !event.altKey && !event.metaKey && isSpaceKey;
     if (isAddStopShortcut) {
+      if (event.repeat) return;
       event.preventDefault();
       addStopAtCurrent();
       return;
     }
 
+    const hasCommandModifier = event.ctrlKey || event.metaKey || event.altKey;
+    const isPlayPauseShortcut = isSpaceKey && !hasCommandModifier;
+    if (isPlayPauseShortcut) {
+      if (event.repeat || spaceBelongsToFocusedControl(event.target)) return;
+      event.preventDefault();
+      togglePlayback();
+      return;
+    }
+
+    // Held arrow keys repeat keydown events, so each repeat seeks another second.
+    const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    const isPlainArrowKey = isArrowKey && !hasCommandModifier && !event.shiftKey;
+    if (isPlainArrowKey) {
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      const deltaSeconds = event.key === 'ArrowRight' ? 1 : -1;
+      seekBySeconds(deltaSeconds);
+      return;
+    }
+
     const isPlainDigit =
-      !event.ctrlKey && !event.metaKey && !event.altKey && /^[0-9]$/.test(event.key);
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      /^[0-9]$/.test(event.key);
     if (isPlainDigit) {
       const index = Number(event.key);
       if (index < stops.length) {
@@ -379,12 +521,35 @@ export function createStudySession(view: StudyView): StudySession {
       return;
     }
 
-    if (event.key !== 'Escape') return;
+    if (event.repeat || event.key !== 'Escape') return;
 
-    if (wordsPanelOpen) {
-      wordsPanelOpen = false;
+    if (wordsModalOpen) {
+      wordsModalOpen = false;
     } else {
       closeCard();
+    }
+  }
+
+  function isTypingTarget(target: EventTarget | null) {
+    if (!(target instanceof Element)) return false;
+    return target.closest('input, textarea, select, [contenteditable="true"]') !== null;
+  }
+
+  function spaceBelongsToFocusedControl(target: EventTarget | null) {
+    if (isTypingTarget(target)) return true;
+    if (!(target instanceof Element)) return false;
+
+    // Word buttons keep focus after a click; space must resume playback, not reopen the word.
+    if (target.closest('[data-word]')) return false;
+
+    return target.closest('button, a, summary, [role="button"]') !== null;
+  }
+
+  function togglePlayback() {
+    if (playerState === 'playing') {
+      view.playerPause();
+    } else {
+      view.playerPlay();
     }
   }
 
@@ -424,11 +589,15 @@ export function createStudySession(view: StudyView): StudySession {
 
       suppressScrollOnce = true;
       seekTo(token.s);
-      startPlayback(true);
+      suppressCardCloseOnPlay = true;
+      view.playerPlay();
       suppressScrollOnce = false;
 
       clearTimeout(snippetTimer);
-      snippetTimer = setTimeout(pausePlayback, waitMs);
+      snippetTimer = setTimeout(() => {
+        suppressCardCloseOnPlay = false;
+        pausePlayback();
+      }, waitMs);
     } catch {
       speakWord();
     }
@@ -457,29 +626,14 @@ export function createStudySession(view: StudyView): StudySession {
     if (existingIndex >= 0) savedWords.splice(existingIndex, 1);
   }
 
-  function enterStudy() {
-    closeCard();
-    wordsPanelOpen = false;
-    stops = [];
-    playing = false;
-    currentTime = 0;
-    activeIdx = -1;
-    currentLine = -1;
-    selectedIdx = -1;
-    selectedEl = null;
-    cardPos = null;
-    autoScroll = true;
-    suppressScrollOnce = false;
-    showJump = false;
-    toastMsg = '';
-    loading = false;
-
-    updateAt(0);
-    rafId = requestAnimationFrame(tick);
-  }
-
   function destroy() {
+    loadGeneration++;
+    activeVideoId = '';
+    activeLanguageCode = '';
     if (rafId !== undefined) cancelAnimationFrame(rafId);
+    rafId = undefined;
+    clearTimeout(arrowSeekTimer);
+    arrowSeekTimer = undefined;
     clearTimeout(toastTimer);
     clearTimeout(snippetTimer);
     clearTimeout(freshTimer);
@@ -490,8 +644,17 @@ export function createStudySession(view: StudyView): StudySession {
     get loading() {
       return loading;
     },
-    get playing() {
-      return playing;
+    get loadError() {
+      return loadError;
+    },
+    get loadGeneration() {
+      return loadGeneration;
+    },
+    get lesson() {
+      return lesson;
+    },
+    get duration() {
+      return lesson?.duration ?? 0;
     },
     get currentTime() {
       return currentTime;
@@ -508,8 +671,8 @@ export function createStudySession(view: StudyView): StudySession {
     get selectedIdx() {
       return selectedIdx;
     },
-    get wordsPanelOpen() {
-      return wordsPanelOpen;
+    get wordsModalOpen() {
+      return wordsModalOpen;
     },
     get showJump() {
       return showJump;
@@ -547,10 +710,11 @@ export function createStudySession(view: StudyView): StudySession {
     get canAddStop() {
       return stops.length < MAX_STOPS;
     },
-    enterStudy,
+    startLoading,
+    retryLoading,
+    requestEnterStudy,
+    handlePlayerState,
     destroy,
-    togglePlayback,
-    handleSeek,
     setRate,
     selectWord,
     closeCard,
@@ -559,7 +723,7 @@ export function createStudySession(view: StudyView): StudySession {
     addStopAtCurrent,
     replayStop,
     removeStop,
-    toggleWordsPanel,
+    toggleWordsModal,
     handleWindowResize,
     handleWindowScroll,
     handleWindowClick,

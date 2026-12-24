@@ -1,6 +1,6 @@
 <script lang="ts">
   import { css } from 'styled-system/css';
-  import type { DictionaryEntry, LessonLine, Token } from '$lib/lesson/sample';
+  import type { DictionaryEntry, LessonLine, Token } from '$lib/lesson';
   import type { WordCardPosition } from '$lib/study/types';
   import WordCard from './WordCard.svelte';
 

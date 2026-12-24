@@ -10,6 +10,7 @@ pnpm = "11"
 go = "latest"
 "npm:@commitlint/cli" = "latest"
 yamllint = "latest"
+"aqua:ytdl-org/ytdl-nightly" = "latest"
 
 [tasks.fe]
 run = """

@@ -1,0 +1,411 @@
+{
+  "hallo": {
+    "g": "hello",
+    "pos": "interjection",
+    "ipa": "/ˈɦɑ.loː/",
+    "note": "A neutral greeting, any time of day.",
+    "also": ["hi"]
+  },
+  "goedemiddag": {
+    "g": "good afternoon",
+    "pos": "interjection",
+    "ipa": "/ˌɣu.dəˈmɪ.dɑx/",
+    "note": "Literally “good midday”. Used from around noon until about 6 pm."
+  },
+  "hoi": {
+    "g": "hi",
+    "pos": "interjection",
+    "ipa": "/ɦɔi/",
+    "note": "Informal greeting, like “hi”. Also used when leaving, like “bye”."
+  },
+  "goedemorgen": {
+    "g": "good morning",
+    "pos": "interjection",
+    "ipa": "/ˌɣu.dəˈmɔr.ɣə(n)/",
+    "note": "Used until about noon."
+  },
+  "in": {
+    "g": "in",
+    "pos": "preposition",
+    "ipa": "/ɪn/",
+    "note": "In het Nederlands = in Dutch."
+  },
+  "het": {
+    "g": "the; it",
+    "pos": "article / pronoun",
+    "ipa": "/ɦɛt/",
+    "note": "Het is the definite article for neuter nouns (het boek) and the pronoun “it”. Common-gender nouns take de. Unstressed, het sounds like /ət/."
+  },
+  "nederlands": {
+    "g": "Dutch (language)",
+    "pos": "noun",
+    "ipa": "/ˈneː.dər.lɑnts/",
+    "note": "Language names are not capitalized in Dutch: nederlands, engels, duits. Nederland (with a capital) is the country."
+  },
+  "zeg": {
+    "g": "say",
+    "l": "zeggen",
+    "pos": "verb",
+    "ipa": "/zɛx/",
+    "note": "Zeggen is irregular: ik zeg, jij zegt, u zegt, hij zegt. In “zeg je ja” the subject je comes after the verb — normal Dutch word order in questions and general statements.",
+    "also": ["to tell"]
+  },
+  "je": {
+    "g": "you",
+    "pos": "pronoun",
+    "ipa": "/jə/",
+    "note": "Unstressed form of jij. It can mean “you” (subject or object) or “your” (possessive): je taal = your language."
+  },
+  "ja": {
+    "g": "yes",
+    "pos": "interjection",
+    "ipa": "/jaː/",
+    "note": "Yes. In questions, hè? or toch? often works like a tag."
+  },
+  "en": {
+    "g": "and",
+    "pos": "conjunction",
+    "ipa": "/ɛn/",
+    "note": "And. In fast speech it can sound like /ən/."
+  },
+  "nederland": {
+    "g": "the Netherlands",
+    "l": "Nederland",
+    "pos": "proper noun",
+    "ipa": "/ˈneː.dər.lɑnt/",
+    "note": "The country. Nederlands = the language; een Nederlander = a Dutch person."
+  },
+  "nee": {
+    "g": "no",
+    "pos": "interjection",
+    "ipa": "/neː/",
+    "note": "No. Nee answers a question; geen is “no” before a noun: geen hulp = no help."
+  },
+  "dit": {
+    "g": "this",
+    "pos": "pronoun",
+    "ipa": "/dɪt/",
+    "note": "Dit = this (neuter). Dit is ... = this is ... . For common-gender nouns, use deze."
+  },
+  "is": {
+    "g": "is",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/ɪs/",
+    "note": "Zijn (to be) is irregular: ik ben, jij bent, u bent, hij is, wij zijn, jullie zijn, zij zijn."
+  },
+  "heel": {
+    "g": "very",
+    "pos": "adverb",
+    "ipa": "/ɦeːl/",
+    "note": "Before an adjective it means “very”: heel goed = very good. It can also mean “whole” or “all”.",
+    "also": ["whole", "all"]
+  },
+  "goed": {
+    "g": "good",
+    "pos": "adjective",
+    "ipa": "/ɣut/",
+    "note": "Goed = good. The comparative is beter, the superlative best."
+  },
+  "dat": {
+    "g": "that",
+    "pos": "pronoun",
+    "ipa": "/dɑt/",
+    "note": "Dat = that (neuter). Dat is slecht = that is bad. It is also the conjunction “that”."
+  },
+  "slecht": {
+    "g": "bad",
+    "pos": "adjective",
+    "ipa": "/slɛxt/",
+    "note": "Slecht = bad. The opposite is goed."
+  },
+  "ik": {
+    "g": "I",
+    "pos": "pronoun",
+    "ipa": "/ɪk/",
+    "note": "Ik = I (subject). Object form: mij / me. Possessive: mijn."
+  },
+  "wil": {
+    "g": "want (to)",
+    "l": "willen",
+    "pos": "verb",
+    "ipa": "/ʋɪl/",
+    "note": "Willen is irregular: ik wil, jij wilt, u wilt, hij wil, wij willen. Ik wil het = I want it.",
+    "also": ["to want"]
+  },
+  "niet": {
+    "g": "not",
+    "pos": "adverb",
+    "ipa": "/nit/",
+    "note": "Niet negates verbs and adjectives. For nouns, use geen: geen hulp = no help."
+  },
+  "hou": {
+    "g": "love (in “houden van”)",
+    "l": "houden (van)",
+    "pos": "verb",
+    "ipa": "/ɦɑu/",
+    "note": "Hou van comes from houden van = to love. Ik hou van het = I love it. Houden is irregular: ik hou / houd, jij houdt.",
+    "also": ["to hold", "to keep"]
+  },
+  "van": {
+    "g": "of; from",
+    "pos": "preposition",
+    "ipa": "/vɑn/",
+    "note": "Here part of houden van (to love). Elsewhere van means “of” or “from”: ik kom van ... ."
+  },
+  "vind": {
+    "g": "think; find",
+    "l": "vinden",
+    "pos": "verb",
+    "ipa": "/vɪnt/",
+    "note": "Vinden has two common senses: “to find” and “to think”. Ik vind dat leuk = I think that’s nice.",
+    "also": ["to find"]
+  },
+  "leuk": {
+    "g": "nice; fun",
+    "pos": "adjective",
+    "ipa": "/løːk/",
+    "note": "Leuk = nice, fun, pleasant. Ik vind het leuk = I like it.",
+    "also": ["fun", "pleasant"]
+  },
+  "bedankt": {
+    "g": "thanks",
+    "pos": "interjection",
+    "ipa": "/bəˈdɑŋkt/",
+    "note": "From bedanken (to thank). Dank je / dank u wel are other ways to say thanks."
+  },
+  "snap": {
+    "g": "get; understand",
+    "l": "snappen",
+    "pos": "verb",
+    "ipa": "/snɑp/",
+    "note": "Snappen is informal for “to understand”: Ik snap het = I get it. More formal: begrijpen."
+  },
+  "warm": {
+    "g": "warm",
+    "pos": "adjective",
+    "ipa": "/ʋɑrm/",
+    "note": "Warm = warm. The caption said “waren”, which is a mishearing of warm — a good reminder that auto captions are not perfect.",
+    "also": ["hot"]
+  },
+  "koud": {
+    "g": "cold",
+    "pos": "adjective",
+    "ipa": "/kɑu̯t/",
+    "note": "Koud = cold. Het is koud = it is cold."
+  },
+  "moet": {
+    "g": "have to; must",
+    "l": "moeten",
+    "pos": "verb",
+    "ipa": "/mut/",
+    "note": "Moeten = must, have to. Ik moet daarheen = I have to go there. Ik moet, jij moet, u moet, hij moet, wij moeten."
+  },
+  "daarheen": {
+    "g": "there; to there",
+    "pos": "adverb",
+    "ipa": "/daːrˈɦeːn/",
+    "note": "Daarheen = to there, that way. Naar + daar → daarheen. The opposite is hierheen."
+  },
+  "we": {
+    "g": "we",
+    "pos": "pronoun",
+    "ipa": "/ʋə/",
+    "note": "We is the unstressed form of wij. The verb takes the plural form: we moeten, we zeggen."
+  },
+  "moeten": {
+    "g": "have to; must",
+    "pos": "verb",
+    "ipa": "/ˈmu.tə(n)/",
+    "note": "Moeten = must, have to. We moeten ... = we have to ... ."
+  },
+  "zeggen": {
+    "g": "to say",
+    "pos": "verb",
+    "ipa": "/ˈzɛ.ɣə(n)/",
+    "note": "Zeggen = to say. Irregular: ik zeg, jij zegt, u zegt, hij zegt, wij zeggen.",
+    "also": ["to tell"]
+  },
+  "daar": {
+    "g": "there",
+    "pos": "adverb",
+    "ipa": "/daːr/",
+    "note": "Daar = there. Here/there pairs: hier / daar, hierheen / daarheen."
+  },
+  "vandaag": {
+    "g": "today",
+    "pos": "adverb",
+    "ipa": "/vɑnˈdaːx/",
+    "note": "Vandaag = today. Compare gisteren (yesterday) and morgen (tomorrow)."
+  },
+  "gisteren": {
+    "g": "yesterday",
+    "pos": "adverb",
+    "ipa": "/ˈɣɪs.tə.rə(n)/",
+    "note": "Gisteren = yesterday. Vandaag = today; morgen = tomorrow."
+  },
+  "altijd": {
+    "g": "always",
+    "pos": "adverb",
+    "ipa": "/ˈɑl.tɛi̯t/",
+    "note": "Altijd = always. The opposite is nooit (never)."
+  },
+  "tot": {
+    "g": "until; to",
+    "pos": "preposition",
+    "ipa": "/tɔt/",
+    "note": "Tot = until, to. Tot morgen = see you tomorrow; tot ziens = goodbye."
+  },
+  "morgen": {
+    "g": "tomorrow",
+    "pos": "adverb / noun",
+    "ipa": "/ˈmɔr.ɣə(n)/",
+    "note": "As an adverb: tomorrow. As a noun (de morgen): morning. Tot morgen = see you tomorrow.",
+    "also": ["morning (de morgen)"]
+  },
+  "goedenavond": {
+    "g": "good evening",
+    "pos": "interjection",
+    "ipa": "/ˌɣu.dəˈnaː.vɔnt/",
+    "note": "Literally “good evening”. Used from about 6 pm. Good night is welterusten."
+  },
+  "begrijp": {
+    "g": "understand",
+    "l": "begrijpen",
+    "pos": "verb",
+    "ipa": "/bəˈɣrɛi̯p/",
+    "note": "Begrijpen = to understand (more formal than snappen). Ik begrijp het niet = I don’t understand it."
+  },
+  "sorry": {
+    "g": "sorry",
+    "pos": "interjection",
+    "ipa": "/ˈsɔ.ri/",
+    "note": "Borrowed from English. Sorry! is common; Het spijt me = I’m sorry (more formal)."
+  },
+  "excuseer": {
+    "g": "excuse (me)",
+    "pos": "verb",
+    "ipa": "/ˌɛks.kyˈseːr/",
+    "note": "Excuseer mij = excuse me. Slightly formal. Informally: sorry!"
+  },
+  "mij": {
+    "g": "me",
+    "pos": "pronoun",
+    "ipa": "/mɛi̯/",
+    "note": "Mij is the stressed object form of ik. Unstressed: me. Compare jij / jou (you)."
+  },
+  "spreekt": {
+    "g": "speak(s)",
+    "l": "spreken",
+    "pos": "verb",
+    "ipa": "/spreːkt/",
+    "note": "Spreken = to speak. Spreekt u Nederlands? = do you speak Dutch? (formal). Irregular: ik spreek, jij spreekt, u spreekt."
+  },
+  "u": {
+    "g": "you (formal)",
+    "pos": "pronoun",
+    "ipa": "/y/",
+    "note": "Formal “you”, both subject and object. The verb takes -t: u spreekt, u begrijpt. Informal: jij / je."
+  },
+  "begrijpt": {
+    "g": "understand(s)",
+    "l": "begrijpen",
+    "pos": "verb",
+    "ipa": "/bəˈɣrɛi̯pt/",
+    "note": "Formal “you” form: u begrijpt. Begrijpt u mij? = do you understand me? Informal: Begrijp je me?"
+  },
+  "wie": {
+    "g": "who",
+    "pos": "pronoun",
+    "ipa": "/ʋi/",
+    "note": "Wie = who. Wie ben jij? = who are you? Wie is dat? = who is that?"
+  },
+  "ben": {
+    "g": "am",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/bɛn/",
+    "note": "Ik ben = I am. Zijn is irregular: ik ben, jij bent, u bent, hij is, wij zijn."
+  },
+  "jij": {
+    "g": "you (informal)",
+    "pos": "pronoun",
+    "ipa": "/jɛi̯/",
+    "note": "Stressed informal “you” (subject). Unstressed: je. Object: jou."
+  },
+  "nu": {
+    "g": "now",
+    "pos": "adverb",
+    "ipa": "/ny/",
+    "note": "Nu = now. Compare straks (later, soon) and dan (then)."
+  },
+  "toerist": {
+    "g": "tourist",
+    "pos": "noun",
+    "ipa": "/tuˈrɪst/",
+    "note": "De toerist (plural: toeristen). Stress on the second syllable: toe-RIST."
+  },
+  "engels": {
+    "g": "English",
+    "pos": "noun",
+    "ipa": "/ˈɛŋ.əls/",
+    "note": "Language names are not capitalized in Dutch: engels. Engelstalig = English-speaking."
+  },
+  "welterusten": {
+    "g": "good night",
+    "pos": "interjection",
+    "ipa": "/ˌʋɛl.təˈrʏs.tə(n)/",
+    "note": "Literally “well rested”. Said when going to bed or leaving at night. Good evening is goedenavond."
+  },
+  "kom": {
+    "g": "come",
+    "l": "komen",
+    "pos": "verb",
+    "ipa": "/kɔm/",
+    "note": "Komen is irregular: ik kom, jij komt, u komt. Ik kom uit ... = I come from ... ."
+  },
+  "uit": {
+    "g": "from; out of",
+    "pos": "preposition",
+    "ipa": "/œy̯t/",
+    "note": "Uit = out of, from. Ik kom uit Holland = I come from Holland. De uitgang = the exit."
+  },
+  "holland": {
+    "g": "Holland",
+    "l": "Holland",
+    "pos": "proper noun",
+    "ipa": "/ˈɦɔ.lɑnt/",
+    "note": "Informal name for the Netherlands. Strictly, Holland is just two provinces (North and South Holland), but many Dutch people use it for the whole country."
+  },
+  "hoe": {
+    "g": "how",
+    "pos": "adverb",
+    "ipa": "/ɦu/",
+    "note": "Hoe = how. Hoe gaat het? = how are you? Hoeveel = how much / how many."
+  },
+  "gaat": {
+    "g": "goes",
+    "l": "gaan",
+    "pos": "verb",
+    "ipa": "/ɣaːt/",
+    "note": "Gaan is irregular: ik ga, jij gaat, u gaat. Hoe gaat het met jou? = how are you? (literally: how goes it with you?)"
+  },
+  "met": {
+    "g": "with",
+    "pos": "preposition",
+    "ipa": "/mɛt/",
+    "note": "Met = with. Hoe gaat het met jou? = how are you? Met mij gaat het goed = I’m doing well."
+  },
+  "jou": {
+    "g": "you (informal, object)",
+    "pos": "pronoun",
+    "ipa": "/jɑu̯/",
+    "note": "Stressed object form of jij: with you, to you. Unstressed: je. Possessive: jouw (jouw boek = your book)."
+  },
+  "alsjeblieft": {
+    "g": "here you go; please",
+    "pos": "interjection",
+    "ipa": "/ˌɑls.jəˈblift/",
+    "note": "From als het je belieft (if it pleases you). Used when handing something: here you go. Also: please. Informal; formal: alstublieft."
+  }
+}

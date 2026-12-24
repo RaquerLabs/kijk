@@ -1,42 +1,69 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { page } from '$app/state';
   import { css } from 'styled-system/css';
-  import { DURATION, LESSON } from '$lib/lesson/sample';
+  import { DEFAULT_LANGUAGE_CODE, isLanguageCode, languageLabel } from '$lib/languages';
   import { openHome } from '$lib/navigation';
   import { createStudySession } from '$lib/study/study-session.svelte';
   import {
+    HelpDialog,
     LoadingScreen,
     Player,
-    StopsRail,
+    StopsPanel,
     Toast,
-    TopBar,
     TranscriptCard,
-    WordCardPopover
+    VideoPanel,
+    WordCardPopover,
+    WordsDialog
   } from '$lib/components/study';
 
   let transcriptCard = $state<TranscriptCard>();
   let cardPopover = $state<WordCardPopover>();
+  let player = $state<Player>();
+  let helpOpen = $state(false);
 
   // The session owns behaviour; this view bridge exposes the DOM operations it needs.
   const session = createStudySession({
     scrollTranscriptToLine: (line, smooth) => transcriptCard?.scrollToLine(line, smooth),
     wordCardHeight: () => (cardPopover ? cardPopover.height() : null),
-    wordCardContains: (target) => cardPopover?.contains(target) ?? false
+    wordCardContains: (target) => cardPopover?.contains(target) ?? false,
+    playerPlay: () => player?.play(),
+    playerPause: () => player?.pause(),
+    playerSeekTo: (seconds) => player?.seekTo(seconds),
+    playerSetRate: (rate) => player?.setRate(rate),
+    playerCurrentTime: () => player?.currentTime() ?? 0
   });
 
-  const videoId = $derived(page.params.videoId ?? '');
-  const showLoadingNote = $derived(videoId !== LESSON.videoId);
-  const meta = `${LESSON.language} · ${LESSON.captionSource}`;
+  const routeVideoId = $derived(page.params.videoId ?? '');
+  const requestedLanguageCode = $derived(page.url.searchParams.get('lang'));
+  const routeLanguageCode = $derived(
+    isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : DEFAULT_LANGUAGE_CODE
+  );
+  const lesson = $derived(session.lesson);
+  const meta = $derived(lesson ? `${lesson.language} · ${lesson.captionSource}` : '');
   const selectedToken = $derived(session.selectedToken);
   const selectedLine = $derived(session.selectedLine);
   const selectedEntry = $derived(session.selectedEntry);
+
+  function openHelp() {
+    helpOpen = true;
+    if (session.wordsModalOpen) session.toggleWordsModal();
+  }
+
+  function toggleWords() {
+    helpOpen = false;
+    session.toggleWordsModal();
+  }
+
+  onMount(() => {
+    session.startLoading(page.params.videoId ?? '', routeLanguageCode);
+  });
 
   onDestroy(session.destroy);
 </script>
 
 <svelte:head>
-  <title>Kijk — {LESSON.title}</title>
+  <title>{lesson ? `Kijk — ${lesson.title}` : 'Kijk'}</title>
 </svelte:head>
 
 <svelte:window
@@ -47,16 +74,25 @@
 />
 
 {#if session.loading}
-  <LoadingScreen showNote={showLoadingNote} onDone={session.enterStudy} />
-{:else}
+  {#key session.loadGeneration}
+    <LoadingScreen
+      videoId={routeVideoId}
+      lesson={session.lesson}
+      languageLabel={languageLabel(routeLanguageCode)}
+      error={session.loadError}
+      onDone={session.requestEnterStudy}
+      onRetry={session.retryLoading}
+      onBack={openHome}
+    />
+  {/key}
+{:else if lesson}
   <section
     class={css({
       position: 'relative',
       zIndex: 1,
-      minH: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      pb: '32px',
+      h: '100dvh',
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
       animationName: 'screenIn',
       animationDuration: '280ms',
       animationTimingFunction: 'ease',
@@ -66,68 +102,65 @@
       }
     })}
   >
-    <TopBar
-      title={LESSON.title}
-      {meta}
-      savedWords={session.savedWords}
-      panelOpen={session.wordsPanelOpen}
-      onNewVideo={openHome}
-      onTogglePanel={session.toggleWordsPanel}
-      onRemoveSaved={session.removeSaved}
-    />
-
-    <div
+    <main
       class={css({
-        w: 'min(1136px, 100%)',
+        w: 'min(840px, 100%)',
+        h: '100%',
         mx: 'auto',
-        p: '16px 20px 0',
+        p: '12px 16px 20px',
         display: 'flex',
-        alignItems: 'flex-start',
-        gap: '14px',
+        flexDirection: 'column',
+        gap: '12px',
         _mobile: {
-          p: '12px 12px 0',
+          p: '10px 10px 24px',
           gap: '10px'
-        },
-        _narrow: {
-          p: '9px 8px 0',
-          gap: '7px'
         }
       })}
     >
-      <main class={css({ flex: 1, minW: 0 })}>
+      <VideoPanel
+        title={lesson.title}
+        {meta}
+        rate={session.rate}
+        savedWordsCount={session.savedWords.length}
+        {helpOpen}
+        wordsOpen={session.wordsModalOpen}
+        onBack={openHome}
+        onHelp={openHelp}
+        onWords={toggleWords}
+        onSetRate={session.setRate}
+      >
         <Player
-          playing={session.playing}
-          time={session.currentTime}
-          duration={DURATION}
-          onToggle={session.togglePlayback}
-          onSeek={session.handleSeek}
+          bind:this={player}
+          videoId={lesson.videoId}
+          onStateChange={session.handlePlayerState}
         />
+      </VideoPanel>
 
-        <TranscriptCard
-          bind:this={transcriptCard}
-          rate={session.rate}
-          activeIdx={session.activeIdx}
-          currentLine={session.currentLine}
-          selectedIdx={session.selectedIdx}
-          savedKeys={session.savedKeys}
-          showJump={session.showJump}
-          onSelectWord={session.selectWord}
-          onSetRate={session.setRate}
-          onJump={session.jumpToCurrent}
-          onManualScroll={session.handleTranscriptScroll}
-        />
-      </main>
+      <TranscriptCard
+        bind:this={transcriptCard}
+        {lesson}
+        activeIdx={session.activeIdx}
+        currentLine={session.currentLine}
+        selectedIdx={session.selectedIdx}
+        savedKeys={session.savedKeys}
+        showJump={session.showJump}
+        onSelectWord={session.selectWord}
+        onJump={session.jumpToCurrent}
+        onManualScroll={session.handleTranscriptScroll}
+      />
 
-      <StopsRail
+      <StopsPanel
         stops={session.stops}
         firingIndex={session.firingIndex}
         freshIndex={session.freshIndex}
         canAddStop={session.canAddStop}
+        currentTime={session.currentTime}
+        duration={session.duration}
         onAdd={session.addStopAtCurrent}
         onReplay={session.replayStop}
         onRemove={session.removeStop}
       />
-    </div>
+    </main>
   </section>
 
   {#if selectedToken && selectedLine && selectedEntry}
@@ -142,6 +175,18 @@
       onToggleSave={session.toggleSave}
       onSpeak={session.speakWord}
       onReplayClip={session.replayClip}
+    />
+  {/if}
+
+  {#if helpOpen}
+    <HelpDialog onClose={() => (helpOpen = false)} />
+  {/if}
+
+  {#if session.wordsModalOpen}
+    <WordsDialog
+      savedWords={session.savedWords}
+      onClose={session.toggleWordsModal}
+      onRemoveSaved={session.removeSaved}
     />
   {/if}
 

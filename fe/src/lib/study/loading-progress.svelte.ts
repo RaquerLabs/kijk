@@ -1,4 +1,6 @@
-export const LOADING_STEPS = ['Reading Dutch captions', 'Timing every word', 'Preparing meanings'];
+export function loadingSteps(languageLabel: string) {
+  return [`Reading ${languageLabel} captions`, 'Timing every word', 'Preparing meanings'];
+}
 
 const STEP_COMPLETE_AT_MS = [700, 1400, 2050];
 const FINISH_AT_MS = 2500;

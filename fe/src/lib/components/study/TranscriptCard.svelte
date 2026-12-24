@@ -1,29 +1,27 @@
 <script lang="ts">
   import { ChevronDown } from '@lucide/svelte';
   import { css } from 'styled-system/css';
-  import { LESSON, SPEEDS, TOKENS, TOKEN_START } from '$lib/lesson/sample';
+  import { type Lesson } from '$lib/lesson';
   import { createTranscriptScroller } from '$lib/study/transcript-scroll';
 
   let {
-    rate,
+    lesson,
     activeIdx,
     currentLine,
     selectedIdx,
     savedKeys,
     showJump,
     onSelectWord,
-    onSetRate,
     onJump,
     onManualScroll
   }: {
-    rate: number;
+    lesson: Lesson;
     activeIdx: number;
     currentLine: number;
     selectedIdx: number;
     savedKeys: Set<string>;
     showJump: boolean;
     onSelectWord: (index: number, el: HTMLElement) => void;
-    onSetRate: (rate: number) => void;
     onJump: () => void;
     onManualScroll: () => void;
   } = $props();
@@ -44,29 +42,6 @@
   function handleScroll() {
     scroller.handleScroll();
   }
-
-  const speedBtn = css({
-    border: '0',
-    bg: 'transparent',
-    rounded: 'full',
-    p: '6px 10px',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: 'muted',
-    transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
-    _hover: {
-      color: 'ink'
-    },
-    '&[data-on="true"]': {
-      bg: 'card',
-      color: 'ink',
-      boxShadow: '0 1px 4px rgba(30, 30, 40, 0.12)'
-    },
-    _mobile: {
-      p: '6px 8px',
-      fontSize: '11.5px'
-    }
-  });
 
   const lineClass = css({
     p: '5px 8px',
@@ -140,127 +115,82 @@
       p: '1px 3px'
     }
   });
-
-  const sampleEndLine = css({
-    h: '1px',
-    flex: 1,
-    bg: 'line-2'
-  });
 </script>
 
-<section
+<fieldset
   class={css({
     position: 'relative',
+    flex: '1',
+    minH: '190px',
+    minW: 0,
+    m: 0,
+    p: 0,
+    display: 'flex',
+    flexDirection: 'column',
     bg: 'card',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '26px',
+    rounded: '24px',
     boxShadow: 'panel',
-    overflow: 'hidden',
     _mobile: {
       rounded: '20px'
     }
   })}
+  aria-label="Transcript"
 >
-  <div
+  <legend
     class={css({
-      display: 'flex',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: '16px',
-      p: '19px 26px 15px',
-      borderBottom: '1px solid',
-      borderColor: 'line-2',
+      fontFamily: 'serif',
+      fontSize: '20px',
+      fontWeight: 500,
+      lineHeight: 1,
+      letterSpacing: '-0.02em',
+      p: '0 10px',
+      ml: '10px',
+      color: 'ink'
+    })}
+  >
+    Transcripts
+  </legend>
+
+  <p
+    class={css({
+      m: 0,
+      px: '22px',
+      pt: '9px',
+      pb: '2px',
+      fontSize: '12.5px',
+      color: 'muted',
       _mobile: {
-        p: '15px 16px 12px'
-      },
-      _narrow: {
-        flexDirection: 'column',
-        gap: '10px'
+        px: '16px',
+        fontSize: '12px'
       }
     })}
   >
-    <div>
-      <h2
-        class={css({
-          fontFamily: 'serif',
-          fontWeight: 500,
-          fontSize: '25px',
-          letterSpacing: '-0.02em',
-          m: '0 0 3px',
-          lineHeight: 1.1,
-          _mobile: {
-            fontSize: '22px'
-          }
-        })}
-      >
-        Transcript
-      </h2>
-      <p
-        class={css({
-          m: 0,
-          fontSize: '13px',
-          color: 'muted',
-          _mobile: {
-            fontSize: '12px'
-          }
-        })}
-      >
-        Click any word to pause and see its meaning.
-      </p>
-    </div>
-    <div
-      class={css({
-        display: 'inline-flex',
-        bg: 'paper',
-        border: '1px solid',
-        borderColor: 'line',
-        rounded: 'full',
-        p: '3px',
-        gap: '2px',
-        _narrow: {
-          alignSelf: 'flex-start'
-        }
-      })}
-      role="group"
-      aria-label="Playback speed"
-    >
-      {#each SPEEDS as speed (speed)}
-        <button
-          type="button"
-          class={speedBtn}
-          data-on={rate === speed}
-          onclick={() => onSetRate(speed)}
-        >
-          {speed}×
-        </button>
-      {/each}
-    </div>
-  </div>
+    Click any word to pause and see its meaning.
+  </p>
 
   <div
     bind:this={transcriptScrollEl}
     class={css({
       position: 'relative',
-      maxH: 'min(45vh, 470px)',
+      flex: '1',
+      minH: 0,
       overflowY: 'auto',
-      p: '11px 26px 4px',
+      p: '8px 22px 18px',
       overscrollBehavior: 'contain',
       scrollbarWidth: 'thin',
       scrollbarColor: '#D8CFBF transparent',
       _mobile: {
-        maxH: 'min(52vh, 520px)',
-        p: '8px 16px 2px'
-      },
-      _narrow: {
-        maxH: '50vh'
+        p: '8px 16px 14px',
+        minH: '220px'
       }
     })}
     onscroll={handleScroll}
   >
     <div class={css({ display: 'flex', flexDirection: 'column', gap: '1px' })}>
-      {#each LESSON.lines as line, lineIndex (lineIndex)}
-        {@const start = TOKEN_START[lineIndex]}
+      {#each lesson.lines as line, lineIndex (lineIndex)}
+        {@const start = lesson.tokenStart[lineIndex]}
         <p
           bind:this={lineEls[lineIndex]}
           class={lineClass}
@@ -272,7 +202,7 @@
         >
           {#each line.w as word, wi (wi)}
             {@const idx = start + wi}
-            {@const token = TOKENS[idx]}
+            {@const token = lesson.tokens[idx]}
             <button
               type="button"
               class={wordClass}
@@ -289,29 +219,6 @@
           {/each}
         </p>
       {/each}
-    </div>
-    <div
-      class={css({
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        m: '14px 0 20px',
-        color: 'muted',
-        fontSize: '11.5px',
-        letterSpacing: '0.015em',
-        textAlign: 'center',
-        lineHeight: 1.4,
-        _mobile: {
-          fontSize: '10.5px',
-          mb: '16px'
-        }
-      })}
-    >
-      <span class={sampleEndLine}></span>
-      <span
-        >Sample transcript ends at 1:08 · the full lesson continues with the rest of the video</span
-      >
-      <span class={sampleEndLine}></span>
     </div>
   </div>
 
@@ -352,4 +259,4 @@
       <ChevronDown strokeWidth={2.3} />
     </button>
   {/if}
-</section>
+</fieldset>

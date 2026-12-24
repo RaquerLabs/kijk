@@ -1,9 +1,7 @@
 import { parseYouTubeVideoId } from '$lib/youtube';
 
-export const SAMPLE_URL = 'https://www.youtube.com/watch?v=sgiDZvYZyMQ';
-
 const SHAKE_DURATION_MS = 420;
-const EMPTY_LINK_HINT = 'Paste a YouTube link first — or try the sample below.';
+const EMPTY_LINK_HINT = 'Paste a YouTube link first.';
 const INVALID_LINK_HINT = 'That doesn’t look like a YouTube link.';
 
 export function createStartForm(
@@ -52,10 +50,6 @@ export function createStartForm(
     hint = '';
   }
 
-  function trySample() {
-    start(SAMPLE_URL);
-  }
-
   function destroy() {
     clearTimeout(shakeTimer);
   }
@@ -75,7 +69,6 @@ export function createStartForm(
     },
     handleSubmit,
     clearHint,
-    trySample,
     destroy
   };
 }

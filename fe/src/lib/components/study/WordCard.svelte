@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Bookmark, SquarePlay, Volume2, X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
-  import type { DictionaryEntry, LessonLine, Token } from '$lib/lesson/sample';
+  import type { DictionaryEntry, LessonLine, Token } from '$lib/lesson';
 
   let {
     token,
@@ -311,17 +311,19 @@
       {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark>{word.w}</mark
           >{word.p ?? ''}{:else}{word.w}{word.p ?? ''}{/if}{/each}
     </p>
-    <p
-      class={css({
-        m: 0,
-        fontSize: '12.5px',
-        lineHeight: 1.45,
-        color: 'muted',
-        fontStyle: 'italic'
-      })}
-    >
-      {line.tr}
-    </p>
+    {#if line.tr}
+      <p
+        class={css({
+          m: 0,
+          fontSize: '12.5px',
+          lineHeight: 1.45,
+          color: 'muted',
+          fontStyle: 'italic'
+        })}
+      >
+        {line.tr}
+      </p>
+    {/if}
   </div>
 
   <div class={css({ display: 'flex', flexWrap: 'wrap', gap: '6px', m: '0 0 10px' })}>
