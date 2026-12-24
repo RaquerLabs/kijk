@@ -62,7 +62,7 @@
     w: '28px',
     h: '28px',
     border: '0',
-    rounded: 'full',
+    rounded: '8px',
     bg: 'rgba(243, 238, 228, 0.8)',
     display: 'flex',
     alignItems: 'center',
@@ -87,7 +87,7 @@
     w: '34px',
     h: '34px',
     flex: 'none',
-    rounded: 'full',
+    rounded: '8px',
     border: '1px solid',
     borderColor: 'line',
     bg: 'card',
@@ -152,7 +152,7 @@
     scrollbarWidth: 'thin',
     scrollbarColor: '#D8CFBF transparent',
     _mobile: {
-      rounded: '24px 24px 0 0',
+      rounded: '8px 8px 0 0',
       maxH: '74vh',
       p: '19px 20px calc(19px + env(safe-area-inset-bottom))'
     }

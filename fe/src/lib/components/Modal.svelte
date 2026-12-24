@@ -38,11 +38,11 @@
     bg: 'card',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '24px',
+    rounded: '8px',
     boxShadow: 'lg',
     overflow: 'hidden',
     _mobile: {
-      rounded: '20px'
+      rounded: '8px'
     }
   });
 
@@ -66,7 +66,7 @@
     justifyContent: 'center',
     w: '30px',
     h: '30px',
-    rounded: 'full',
+    rounded: '8px',
     border: '1px solid',
     borderColor: 'line',
     bg: 'paper',

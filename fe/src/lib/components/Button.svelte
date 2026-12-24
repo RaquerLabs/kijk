@@ -77,7 +77,7 @@
     minW: '18px',
     h: '18px',
     px: '5px',
-    rounded: 'full',
+    rounded: '8px',
     bg: 'accent-soft',
     color: 'accent-deep',
     fontSize: '10.5px',

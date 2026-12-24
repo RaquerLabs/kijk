@@ -167,7 +167,7 @@
     w: '18px',
     h: '18px',
     mr: '5px',
-    rounded: 'full',
+    rounded: '8px',
     border: '0',
     bg: 'transparent',
     color: 'muted',

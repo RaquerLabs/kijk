@@ -23,7 +23,7 @@
     borderColor: 'line',
     bg: 'card',
     color: 'ink',
-    rounded: 'full',
+    rounded: '8px',
     py: '8px',
     pl: '13px',
     pr: '34px',

@@ -45,7 +45,7 @@
     alignItems: 'center',
     gap: '8px',
     border: '0',
-    rounded: '16px',
+    rounded: '8px',
     bg: 'accent',
     color: 'white',
     fontWeight: 700,
@@ -65,7 +65,7 @@
     _mobile: {
       p: '12px 14px 12px 16px',
       fontSize: '14.5px',
-      rounded: '14px'
+      rounded: '8x'
     },
     _narrow: {
       p: '12px 12px 12px 14px',
@@ -88,7 +88,7 @@
     bg: 'card',
     border: '1px solid',
     borderColor: 'line',
-    rounded: '24px',
+    rounded: '8px',
     boxShadow: 'lg',
     transition: 'border-color 0.2s, box-shadow 0.2s',
     _focusWithin: {
@@ -106,7 +106,7 @@
     _mobile: {
       p: '8px 8px 8px 14px',
       gap: '7px',
-      rounded: '21px'
+      rounded: '8px'
     }
   })}
   data-shaking={form.shaking}
@@ -184,7 +184,7 @@
       alignItems: 'center',
       gap: '8px',
       p: '6px 13px 6px 7px',
-      rounded: 'full',
+      rounded: '8px',
       border: '1px solid',
       borderColor: 'line',
       bg: 'rgba(255, 252, 246, 0.7)',

@@ -10,7 +10,7 @@
     color: 'muted',
     border: '1px solid',
     borderColor: 'line',
-    rounded: 'full',
+    rounded: '8px',
     p: '7px 11px',
     bg: 'rgba(255, 252, 246, 0.55)'
   });

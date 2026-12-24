@@ -84,7 +84,7 @@
     border: '1px solid',
     borderColor: 'rgba(255, 255, 255, 0.18)',
     p: '6px 9px',
-    rounded: 'full',
+    rounded: '8px',
     backdropFilter: 'blur(8px)',
     transition: 'background 0.15s, transform 0.15s',
     _hover: {
@@ -144,7 +144,7 @@
     fontSize: '13px',
     fontWeight: 700,
     p: '9px 14px',
-    rounded: 'full',
+    rounded: '8px',
     _hover: {
       bg: 'accent-deep'
     },

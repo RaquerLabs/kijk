@@ -16,7 +16,7 @@
       fontSize: '13px',
       fontWeight: 600,
       p: '10px 16px',
-      rounded: 'full',
+      rounded: '8px',
       boxShadow: 'toast',
       zIndex: 200,
       animationName: 'toastIn',

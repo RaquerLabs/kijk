@@ -106,7 +106,7 @@
       w: '4px',
       h: '4px',
       ml: '-2px',
-      rounded: 'full',
+      rounded: '8px',
       bg: 'accent'
     },
     '&[data-active="true"][data-saved="true"]::after': {
@@ -184,7 +184,7 @@
         border: '0',
         bg: 'ink',
         color: 'white',
-        rounded: 'full',
+        rounded: '8px',
         p: '9px 14px',
         fontSize: '12.5px',
         fontWeight: 600,

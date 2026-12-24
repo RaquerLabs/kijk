@@ -80,7 +80,7 @@
           gap: '8px',
           m: '0 0 20px',
           p: '7px 12px',
-          rounded: 'full',
+          rounded: '8px',
           bg: 'rgba(255, 252, 246, 0.68)',
           border: '1px solid',
           borderColor: 'line',
@@ -95,7 +95,7 @@
           class={css({
             w: '7px',
             h: '7px',
-            rounded: 'full',
+            rounded: '8px',
             bg: 'accent',
             boxShadow: '0 0 0 3px token(colors.accent-wash)'
           })}
