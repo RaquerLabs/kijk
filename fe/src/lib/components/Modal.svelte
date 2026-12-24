@@ -87,11 +87,18 @@
     p: '16px 22px 22px',
     overflowY: 'auto',
     scrollbarWidth: 'thin',
+    scrollbarColor: 'token(colors.scrollbar) transparent',
     _mobile: {
       p: '14px 18px 18px'
     }
   });
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') onClose();
+  }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <div
   class={backdrop}

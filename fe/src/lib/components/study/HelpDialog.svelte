@@ -7,17 +7,11 @@
   const shortcuts = [
     { keys: ['Space'], action: 'Play or pause the video' },
     { keys: ['←', '→'], action: 'Move 1 second back or forward (hold to move faster)' },
-    { keys: ['Ctrl', 'Space'], action: 'Add a stop at the current time' },
-    { keys: ['0', '–', '9'], action: 'Replay the stop with that number' },
+    { keys: ['0', '–', '9'], action: 'Save the current time, or replay the stop if saved' },
+    { keys: ['Shift', '0–9'], action: 'Clear the stop with that number' },
     { keys: ['Esc'], action: 'Close this dialog or the word card' }
   ];
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') onClose();
-  }
 </script>
-
-<svelte:window onkeydown={handleKeydown} />
 
 <Modal title="Help & shortcuts" subtitle="Everything you can do during a lesson." {onClose}>
   <div class={css({ display: 'flex', flexDirection: 'column', gap: '4px' })}>
@@ -63,7 +57,7 @@
   </div>
 
   <p class={css({ m: '14px 0 0', fontSize: '12.5px', color: 'muted', lineHeight: 1.5 })}>
-    Click any word in the transcript to pause and see its meaning. Click a stop or its marker on the
-    timeline to replay from there.
+    Click any word in the transcript to pause and see its meaning. Click an empty stop slot to save
+    the current time, or a saved stop to replay from there.
   </p>
 </Modal>

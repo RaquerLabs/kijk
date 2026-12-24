@@ -25,12 +25,13 @@
     const videoLanguage = isLanguageCode(video.languageCode)
       ? video.languageCode
       : DEFAULT_LANGUAGE_CODE;
+    selectLanguage(videoLanguage);
     openLesson(video.videoId, videoLanguage);
   }
 </script>
 
 <svelte:head>
-  <title>Kijk — Leraning languages from YouTube</title>
+  <title>Kijk — Learn languages from YouTube</title>
   <meta
     name="description"
     content="Paste a YouTube video and follow every word as it’s spoken. Click any word to see what it means in that sentence."
@@ -138,8 +139,8 @@
           }
         })}
       >
-        Paste a YouTube video and follow every word as it’s spoken. Not sure about a word?
-        Click it — the meaning is right there, in this sentence.
+        Paste a YouTube video and follow every word as it’s spoken. Not sure about a word? Click it
+        — the meaning is right there, in this sentence.
       </p>
 
       <LanguagePicker value={language} onChange={selectLanguage} />

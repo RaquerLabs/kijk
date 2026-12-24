@@ -1,18 +1,13 @@
 import { MAX_STOPS, type SavedWord } from '$lib/lesson';
+import type { StopSlot, StoredStudyState } from './types';
 
-export interface StoredStudyState {
-  savedWords: SavedWord[];
-  stops: number[];
-  currentTime: number;
-}
+export type { StopSlot, StoredStudyState } from './types';
 
 const STORAGE_PREFIX = 'kijk.study.';
 
-const EMPTY_STATE: StoredStudyState = {
-  savedWords: [],
-  stops: [],
-  currentTime: 0
-};
+export function createEmptyStops(): StopSlot[] {
+  return Array.from({ length: MAX_STOPS }, () => null);
+}
 
 export function studyStorageKey(videoId: string, languageCode: string): string {
   return `${STORAGE_PREFIX}${videoId}.${languageCode}`;
@@ -28,6 +23,19 @@ function clampTime(time: number, duration: number): number {
   return roundTime(clamped);
 }
 
+function isValidTimestamp(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isValidSavedWord(item: unknown): item is SavedWord {
+  if (!item || typeof item !== 'object') return false;
+  const candidate = item as Record<string, unknown>;
+  const hasKey = typeof candidate.key === 'string' && candidate.key.length > 0;
+  const hasWord = typeof candidate.word === 'string' && candidate.word.length > 0;
+  const hasGloss = typeof candidate.gloss === 'string';
+  return hasKey && hasWord && hasGloss;
+}
+
 function parseSavedWords(raw: unknown): SavedWord[] {
   if (!Array.isArray(raw)) return [];
 
@@ -35,37 +43,28 @@ function parseSavedWords(raw: unknown): SavedWord[] {
   const result: SavedWord[] = [];
 
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const candidate = item as Record<string, unknown>;
-    if (
-      typeof candidate.key !== 'string' ||
-      candidate.key.length === 0 ||
-      typeof candidate.word !== 'string' ||
-      candidate.word.length === 0 ||
-      typeof candidate.gloss !== 'string'
-    ) {
-      continue;
-    }
-    if (seen.has(candidate.key)) continue;
-    seen.add(candidate.key);
+    if (!isValidSavedWord(item) || seen.has(item.key)) continue;
+    seen.add(item.key);
     result.push({
-      key: candidate.key,
-      word: candidate.word,
-      gloss: candidate.gloss
+      key: item.key,
+      word: item.word,
+      gloss: item.gloss
     });
   }
 
   return result;
 }
 
-function parseStops(raw: unknown, duration: number): number[] {
-  if (!Array.isArray(raw)) return [];
+function parseStops(raw: unknown, duration: number): StopSlot[] {
+  const result = createEmptyStops();
+  if (!Array.isArray(raw)) return result;
 
-  const result: number[] = [];
-  for (const item of raw) {
-    if (typeof item !== 'number' || !Number.isFinite(item) || item < 0) continue;
-    result.push(clampTime(item, duration));
-    if (result.length >= MAX_STOPS) break;
+  const limit = Math.min(raw.length, MAX_STOPS);
+  for (let i = 0; i < limit; i++) {
+    const item = raw[i];
+    if (isValidTimestamp(item)) {
+      result[i] = clampTime(item, duration);
+    }
   }
 
   return result;
@@ -77,27 +76,27 @@ export function loadStudyState(
   duration = 0
 ): StoredStudyState {
   if (!videoId || !languageCode) {
-    return { savedWords: [], stops: [], currentTime: 0 };
+    return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
   }
 
   let raw: string | null;
   try {
     raw = localStorage.getItem(studyStorageKey(videoId, languageCode));
   } catch {
-    return { savedWords: [], stops: [], currentTime: 0 };
+    return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
   }
 
-  if (!raw) return { ...EMPTY_STATE, savedWords: [], stops: [] };
+  if (!raw) return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { savedWords: [], stops: [], currentTime: 0 };
+    return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { savedWords: [], stops: [], currentTime: 0 };
+    return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
   }
 
   const record = parsed as Record<string, unknown>;
@@ -120,20 +119,24 @@ export function saveStudyState(
   if (!videoId || !languageCode) return;
 
   const key = studyStorageKey(videoId, languageCode);
+  const stops = createEmptyStops();
+  for (let i = 0; i < Math.min(state.stops.length, MAX_STOPS); i++) {
+    const time = state.stops[i];
+    stops[i] = isValidTimestamp(time) ? clampTime(time, duration) : null;
+  }
+
   const sanitized: StoredStudyState = {
     savedWords: state.savedWords.map(({ key: wordKey, word, gloss }) => ({
       key: wordKey,
       word,
       gloss
     })),
-    stops: state.stops.slice(0, MAX_STOPS).map((time) => clampTime(time, duration)),
+    stops,
     currentTime: clampTime(state.currentTime, duration)
   };
 
-  const isEmpty =
-    sanitized.savedWords.length === 0 &&
-    sanitized.stops.length === 0 &&
-    sanitized.currentTime === 0;
+  const hasAnyStop = sanitized.stops.some((time) => time !== null);
+  const isEmpty = sanitized.savedWords.length === 0 && !hasAnyStop && sanitized.currentTime === 0;
 
   try {
     if (isEmpty) {

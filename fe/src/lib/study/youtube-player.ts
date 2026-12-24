@@ -136,8 +136,8 @@ export async function createYouTubePlayer({
   let readyPlayer: YouTubePlayerInstance | undefined;
   let isReady = false;
 
-  const startSeconds =
-    Number.isFinite(initialTime) && initialTime > 0 ? Math.floor(initialTime) : 0;
+  const hasInitialTime = Number.isFinite(initialTime) && initialTime > 0;
+  const startSeconds = hasInitialTime ? Math.floor(initialTime) : 0;
   const playerVars: Record<string, string | number> = {
     rel: 0,
     playsinline: 1

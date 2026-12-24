@@ -2,7 +2,12 @@
   import { onDestroy, onMount } from 'svelte';
   import { page } from '$app/state';
   import { css } from 'styled-system/css';
-  import { DEFAULT_LANGUAGE_CODE, isLanguageCode, languageLabel } from '$lib/languages';
+  import {
+    isLanguageCode,
+    languageLabel,
+    loadPreferredLanguage,
+    savePreferredLanguage
+  } from '$lib/languages';
   import { openHome } from '$lib/navigation';
   import { createStudySession } from '$lib/study/study-session.svelte';
   import {
@@ -37,7 +42,7 @@
   const routeVideoId = $derived(page.params.videoId ?? '');
   const requestedLanguageCode = $derived(page.url.searchParams.get('lang'));
   const routeLanguageCode = $derived(
-    isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : DEFAULT_LANGUAGE_CODE
+    isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : loadPreferredLanguage()
   );
   const lesson = $derived(session.lesson);
   const selectedToken = $derived(session.selectedToken);
@@ -55,6 +60,7 @@
   }
 
   onMount(() => {
+    savePreferredLanguage(routeLanguageCode);
     session.startLoading(page.params.videoId ?? '', routeLanguageCode);
   });
 
@@ -158,10 +164,8 @@
         stops={session.stops}
         firingIndex={session.firingIndex}
         freshIndex={session.freshIndex}
-        canAddStop={session.canAddStop}
-        onAdd={session.addStopAtCurrent}
-        onReplay={session.replayStop}
-        onRemove={session.removeStop}
+        onTrigger={session.triggerStop}
+        onClear={session.clearStop}
       />
     </main>
   </section>

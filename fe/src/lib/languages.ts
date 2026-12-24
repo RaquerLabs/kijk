@@ -19,9 +19,8 @@ export const LANGUAGES: LanguageOption[] = [
 const PREFERENCE_KEY = 'kijk.language';
 
 export function isLanguageCode(value: string | null | undefined): value is LanguageCode {
-  return (
-    value !== null && value !== undefined && (LANGUAGE_CODES as readonly string[]).includes(value)
-  );
+  if (value === null || value === undefined) return false;
+  return (LANGUAGE_CODES as readonly string[]).includes(value);
 }
 
 export function languageLabel(code: string): string {

@@ -2,88 +2,38 @@ import { SvelteSet } from 'svelte/reactivity';
 import {
   dictForWord,
   fetchCachedLesson,
+  fetchDictionaryEntries,
   fetchLesson,
   fmtTimeMs,
+  lemmaKey,
   MAX_STOPS,
+  normalizeWord,
   timeToToken,
   type DictionaryEntry,
   type Lesson,
-  type LessonLine,
-  type SavedWord,
-  type Token
+  type SavedWord
 } from '$lib/lesson';
-import { loadStudyState, saveStudyState } from './storage';
-import type { PlayerState, StudyView, WordCardPosition } from './types';
+import {
+  ARROW_SEEK_CHAIN_MS,
+  ARROW_SEEK_INTERVAL_MS,
+  MOBILE_BREAKPOINT,
+  SPEECH_LOCALES,
+  TIME_SAVE_INTERVAL_MS,
+  TIME_SAVE_MIN_DELTA_S
+} from './constants';
+import { digitSlotFromEvent, isTypingTarget, spaceBelongsToFocusedControl } from './keyboard';
+import { createEmptyStops, loadStudyState, saveStudyState } from './storage';
+import type { PlayerState, StopSlot, StudySession, StudyView, WordCardPosition } from './types';
+import { computeWordCardPosition } from './word-card-position';
 
-const MOBILE_BREAKPOINT = 720;
-const CARD_WIDTH = 372;
-const CARD_GAP = 13;
-const VIEWPORT_MARGIN = 10;
-const ARROW_MIN_LEFT = 18;
-const ARROW_MAX_LEFT = CARD_WIDTH - 26;
-const ARROW_SEEK_CHAIN_MS = 500;
-const ARROW_SEEK_INTERVAL_MS = 160;
-const TIME_SAVE_INTERVAL_MS = 1000;
-const TIME_SAVE_MIN_DELTA_S = 0.25;
-
-export interface StudySession {
-  readonly loading: boolean;
-  readonly loadError: string | null;
-  readonly loadGeneration: number;
-  readonly lesson: Lesson | null;
-  readonly duration: number;
-  readonly initialTime: number;
-  readonly currentTime: number;
-  readonly rate: number;
-  readonly activeIdx: number;
-  readonly currentLine: number;
-  readonly selectedIdx: number;
-  readonly wordsModalOpen: boolean;
-  readonly showJump: boolean;
-  readonly stops: number[];
-  readonly savedWords: SavedWord[];
-  readonly toastMsg: string;
-  readonly freshIndex: number;
-  readonly firingIndex: number;
-  readonly cardPos: WordCardPosition | null;
-  readonly selectedToken: Token | undefined;
-  readonly selectedLine: LessonLine | undefined;
-  readonly selectedEntry: DictionaryEntry | undefined;
-  readonly savedKeys: Set<string>;
-  readonly canAddStop: boolean;
-
-  startLoading(videoId: string, languageCode: string, showLoading?: boolean): void;
-  retryLoading(): void;
-  requestEnterStudy(): void;
-  handlePlayerReady(): void;
-  handlePlayerState(state: PlayerState): void;
-  handlePageHide(): void;
-  handleVisibilityChange(): void;
-  destroy(): void;
-  setRate(next: number): void;
-  selectWord(index: number, element: HTMLElement): void;
-  closeCard(): void;
-  handleTranscriptScroll(): void;
-  jumpToCurrent(): void;
-  addStopAtCurrent(): void;
-  replayStop(index: number): void;
-  removeStop(index: number): void;
-  toggleWordsModal(): void;
-  handleWindowResize(): void;
-  handleWindowScroll(): void;
-  handleWindowClick(event: MouseEvent): void;
-  handleKeydown(event: KeyboardEvent): void;
-  speakWord(): void;
-  replayClip(): void;
-  toggleSave(): void;
-  removeSaved(key: string): void;
-}
+export type { StudySession } from './types';
 
 export function createStudySession(view: StudyView): StudySession {
   let loading = $state(false);
   let loadError = $state<string | null>(null);
   let loadGeneration = $state(0);
   let lesson = $state<Lesson | null>(null);
+  let lessonDictionary = $state<Record<string, DictionaryEntry>>({});
 
   let initialTime = $state(0);
   let currentTime = $state(0);
@@ -103,7 +53,7 @@ export function createStudySession(view: StudyView): StudySession {
   let wordsModalOpen = $state(false);
   let autoScroll = true;
   let showJump = $state(false);
-  let stops = $state<number[]>([]);
+  let stops = $state<StopSlot[]>(createEmptyStops());
   const savedWords = $state<SavedWord[]>([]);
   let toastMsg = $state('');
   let freshIndex = $state(-1);
@@ -129,7 +79,11 @@ export function createStudySession(view: StudyView): StudySession {
   const selectedLine = $derived(
     lesson && selectedToken ? lesson.lines[selectedToken.line] : undefined
   );
-  const selectedEntry = $derived(selectedToken ? dictForWord(selectedToken.w) : undefined);
+  const selectedEntry = $derived(
+    selectedToken && lesson
+      ? dictForWord(selectedToken.w, lesson.languageCode, lessonDictionary)
+      : undefined
+  );
   const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
 
   function startLoading(videoId: string, languageCode: string, showLoading = false) {
@@ -228,12 +182,32 @@ export function createStudySession(view: StudyView): StudySession {
     persistState(currentTime);
   }
 
+  async function loadOfflineDictionary(currentLesson: Lesson, generation: number) {
+    const uniqueWords: string[] = [];
+    const seen: Record<string, true> = Object.create(null);
+    for (const token of currentLesson.tokens) {
+      const normalized = normalizeWord(token.w, currentLesson.languageCode);
+      if (!normalized || seen[normalized]) continue;
+      seen[normalized] = true;
+      uniqueWords.push(normalized);
+    }
+
+    const entries = await fetchDictionaryEntries(currentLesson.languageCode, uniqueWords);
+    if (generation !== loadGeneration) return;
+
+    lessonDictionary = entries;
+    for (const token of currentLesson.tokens) {
+      token.lemma = lemmaKey(token.w, currentLesson.languageCode, entries);
+    }
+  }
+
   function beginStudy() {
     const stored = loadStudyState(activeVideoId, activeLanguageCode, lesson?.duration ?? 0);
 
     enterRequested = false;
     closeCard();
     wordsModalOpen = false;
+    lessonDictionary = {};
     stops = stored.stops;
     savedWords.splice(0, savedWords.length, ...stored.savedWords);
     playerReady = false;
@@ -273,6 +247,7 @@ export function createStudySession(view: StudyView): StudySession {
       });
     }
     if (rafId === undefined) rafId = requestAnimationFrame(tick);
+    if (lesson) void loadOfflineDictionary(lesson, loadGeneration);
   }
 
   function updateAt(time: number) {
@@ -303,12 +278,9 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function tick() {
-    if (
-      !loading &&
-      lesson &&
-      playerReady &&
-      (playerState === 'playing' || playerState === 'paused')
-    ) {
+    const isActivePlayback = playerState === 'playing' || playerState === 'paused';
+    const shouldPollPlayer = !loading && lesson !== null && playerReady && isActivePlayback;
+    if (shouldPollPlayer) {
       updateAt(view.playerCurrentTime());
       maybePersistTime();
     }
@@ -416,62 +388,33 @@ export function createStudySession(view: StudyView): StudySession {
     view.playerSetRate(next);
   }
 
-  function addStopAt(time: number) {
-    if (stops.length >= MAX_STOPS) {
-      toast('Maximum of 10 stop points');
-      return;
-    }
+  function saveStopAt(slot: number, time: number) {
+    if (slot < 0 || slot >= MAX_STOPS) return;
 
     const maxDuration = lesson?.duration ?? 0;
     const clamped = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, time)) : Math.max(0, time);
     const rounded = Math.round(clamped * 1000) / 1000;
-    stops.push(rounded);
+    stops[slot] = rounded;
     persistState();
 
-    const index = stops.length - 1;
-    freshIndex = index;
+    freshIndex = slot;
     clearTimeout(freshTimer);
     freshTimer = setTimeout(() => {
       freshIndex = -1;
     }, 400);
-    toast(`Stop ${index} added at ${fmtTimeMs(rounded)}`);
+    toast(`Stop ${slot} saved at ${fmtTimeMs(rounded)}`);
   }
 
   function positionCard() {
     if (selectedIdx < 0 || !selectedEl) return;
 
-    const isMobile = window.innerWidth <= MOBILE_BREAKPOINT;
-    if (isMobile) {
-      cardPos = null;
-      return;
-    }
-
     const cardHeight = view.wordCardHeight();
     if (cardHeight === null) return;
 
-    const wordRect = selectedEl.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    const fitsBelow = wordRect.bottom + CARD_GAP + cardHeight <= viewportHeight - VIEWPORT_MARGIN;
-    const fitsAbove = wordRect.top - CARD_GAP - cardHeight >= VIEWPORT_MARGIN;
-    const placeBelow = fitsBelow || !fitsAbove;
-
-    const rawTop = placeBelow ? wordRect.bottom + CARD_GAP : wordRect.top - CARD_GAP - cardHeight;
-    const top = Math.max(
-      VIEWPORT_MARGIN,
-      Math.min(rawTop, viewportHeight - cardHeight - VIEWPORT_MARGIN)
-    );
-
-    const wordCenterX = wordRect.left + wordRect.width / 2;
-    const rawLeft = wordCenterX - CARD_WIDTH / 2;
-    const left = Math.max(
-      VIEWPORT_MARGIN,
-      Math.min(rawLeft, viewportWidth - CARD_WIDTH - VIEWPORT_MARGIN)
-    );
-    const arrowLeft = Math.max(ARROW_MIN_LEFT, Math.min(ARROW_MAX_LEFT, wordCenterX - left - 7));
-
-    cardPos = { left, top, arrowLeft, above: !placeBelow };
+    cardPos = computeWordCardPosition(selectedEl.getBoundingClientRect(), cardHeight, {
+      width: window.innerWidth,
+      height: window.innerHeight
+    });
   }
 
   function closeCard() {
@@ -519,24 +462,14 @@ export function createStudySession(view: StudyView): StudySession {
     scrollToLine(currentLine, true);
   }
 
-  function addStopAtCurrent() {
-    addStopAt(liveCurrentTime());
-  }
+  function triggerStop(slot: number) {
+    if (slot < 0 || slot >= MAX_STOPS) return;
 
-  function removeStop(index: number) {
-    const time = stops[index];
-    if (time === undefined) return;
-
-    stops.splice(index, 1);
-    freshIndex = -1;
-    firingIndex = -1;
-    persistState();
-    toast(`Stop removed · ${fmtTimeMs(time)}`);
-  }
-
-  function replayStop(index: number) {
-    const time = stops[index];
-    if (time === undefined) return;
+    const time = stops[slot];
+    if (time === null || time === undefined) {
+      saveStopAt(slot, liveCurrentTime());
+      return;
+    }
 
     closeCard();
     wordsModalOpen = false;
@@ -545,11 +478,23 @@ export function createStudySession(view: StudyView): StudySession {
     seekTo(time);
     view.playerPlay();
 
-    firingIndex = index;
+    firingIndex = slot;
     clearTimeout(firingTimer);
     firingTimer = setTimeout(() => {
       firingIndex = -1;
     }, 700);
+  }
+
+  function clearStop(slot: number) {
+    if (slot < 0 || slot >= MAX_STOPS) return;
+    const time = stops[slot];
+    if (time === null || time === undefined) return;
+
+    stops[slot] = null;
+    if (freshIndex === slot) freshIndex = -1;
+    if (firingIndex === slot) firingIndex = -1;
+    persistState();
+    toast(`Stop ${slot} cleared`);
   }
 
   function toggleWordsModal() {
@@ -581,16 +526,8 @@ export function createStudySession(view: StudyView): StudySession {
     if (loading || !lesson) return;
 
     const isSpaceKey = event.code === 'Space' || event.key === ' ';
-    const isAddStopShortcut = event.ctrlKey && !event.altKey && !event.metaKey && isSpaceKey;
-    if (isAddStopShortcut) {
-      if (event.repeat) return;
-      event.preventDefault();
-      addStopAtCurrent();
-      return;
-    }
-
     const hasCommandModifier = event.ctrlKey || event.metaKey || event.altKey;
-    const isPlayPauseShortcut = isSpaceKey && !hasCommandModifier;
+    const isPlayPauseShortcut = isSpaceKey && !hasCommandModifier && !event.shiftKey;
     if (isPlayPauseShortcut) {
       if (event.repeat || spaceBelongsToFocusedControl(event.target)) return;
       event.preventDefault();
@@ -609,17 +546,15 @@ export function createStudySession(view: StudyView): StudySession {
       return;
     }
 
-    const isPlainDigit =
-      !event.repeat &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      /^[0-9]$/.test(event.key);
-    if (isPlainDigit) {
-      const index = Number(event.key);
-      if (index < stops.length) {
-        event.preventDefault();
-        replayStop(index);
+    const slot = digitSlotFromEvent(event);
+    const isStopShortcut = slot !== null && !event.repeat && !hasCommandModifier;
+    if (isStopShortcut) {
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      if (event.shiftKey) {
+        clearStop(slot);
+      } else {
+        triggerStop(slot);
       }
       return;
     }
@@ -631,21 +566,6 @@ export function createStudySession(view: StudyView): StudySession {
     } else {
       closeCard();
     }
-  }
-
-  function isTypingTarget(target: EventTarget | null) {
-    if (!(target instanceof Element)) return false;
-    return target.closest('input, textarea, select, [contenteditable="true"]') !== null;
-  }
-
-  function spaceBelongsToFocusedControl(target: EventTarget | null) {
-    if (isTypingTarget(target)) return true;
-    if (!(target instanceof Element)) return false;
-
-    // Word buttons keep focus after a click; space must resume playback, not reopen the word.
-    if (target.closest('[data-word]')) return false;
-
-    return target.closest('button, a, summary, [role="button"]') !== null;
   }
 
   function togglePlayback() {
@@ -668,12 +588,16 @@ export function createStudySession(view: StudyView): StudySession {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(token.w);
-      utterance.lang = 'nl-NL';
+      const locale = SPEECH_LOCALES[lesson?.languageCode ?? ''] ?? 'en-US';
+      const langPrefix = locale.split('-')[0].toLowerCase();
+      utterance.lang = locale;
       utterance.rate = 0.85;
 
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const dutchVoice = voices.find((voice) => voice.lang?.toLowerCase().startsWith('nl'));
-      if (dutchVoice) utterance.voice = dutchVoice;
+      const matchingVoice = voices.find((voice) =>
+        voice.lang?.toLowerCase().startsWith(langPrefix)
+      );
+      if (matchingVoice) utterance.voice = matchingVoice;
 
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -708,10 +632,11 @@ export function createStudySession(view: StudyView): StudySession {
 
   function toggleSave() {
     const token = selectedToken;
-    if (!token) return;
+    if (!token || !lesson) return;
 
-    const entry = dictForWord(token.w);
-    const key = token.lemma;
+    const entry = dictForWord(token.w, lesson.languageCode, lessonDictionary);
+    const key = lemmaKey(token.w, lesson.languageCode, lessonDictionary);
+    token.lemma = key;
     const existingIndex = savedWords.findIndex((item) => item.key === key);
 
     if (existingIndex >= 0) {
@@ -823,9 +748,6 @@ export function createStudySession(view: StudyView): StudySession {
     get savedKeys() {
       return savedKeys;
     },
-    get canAddStop() {
-      return stops.length < MAX_STOPS;
-    },
     startLoading,
     retryLoading,
     requestEnterStudy,
@@ -839,9 +761,8 @@ export function createStudySession(view: StudyView): StudySession {
     closeCard,
     handleTranscriptScroll,
     jumpToCurrent,
-    addStopAtCurrent,
-    replayStop,
-    removeStop,
+    triggerStop,
+    clearStop,
     toggleWordsModal,
     handleWindowResize,
     handleWindowScroll,

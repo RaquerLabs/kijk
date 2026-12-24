@@ -1,28 +1,23 @@
 <script lang="ts">
-  import { Plus, X } from '@lucide/svelte';
+  import { X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Card } from '$lib/components';
-  import { fmtTimeMs } from '$lib/lesson';
+  import { fmtTimeMs, STOP_SLOTS } from '$lib/lesson';
+  import type { StopSlot } from '$lib/study/types';
 
   let {
     stops,
     firingIndex,
     freshIndex,
-    canAddStop,
-    onAdd,
-    onReplay,
-    onRemove
+    onTrigger,
+    onClear
   }: {
-    stops: number[];
+    stops: StopSlot[];
     firingIndex: number;
     freshIndex: number;
-    canAddStop: boolean;
-    onAdd: () => void;
-    onReplay: (index: number) => void;
-    onRemove: (index: number) => void;
+    onTrigger: (slot: number) => void;
+    onClear: (slot: number) => void;
   } = $props();
-
-  const full = $derived(!canAddStop);
 
   let stopListEl = $state<HTMLDivElement>();
   let canScrollLeft = $state(false);
@@ -40,15 +35,19 @@
   }
 
   function handleWheel(event: WheelEvent) {
-    if (!stopListEl || stopListEl.scrollWidth <= stopListEl.clientWidth) return;
-    if (event.deltaY === 0 || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    if (!stopListEl) return;
+
+    const canScrollHorizontally = stopListEl.scrollWidth > stopListEl.clientWidth;
+    const isVerticalWheel = event.deltaY !== 0 && Math.abs(event.deltaY) > Math.abs(event.deltaX);
+    if (!canScrollHorizontally || !isVerticalWheel) return;
+
     event.preventDefault();
     stopListEl.scrollLeft += event.deltaY;
   }
 
-  function scrollChipIntoView(index: number) {
-    if (!stopListEl || index < 0) return;
-    const chip = stopListEl.children[index] as HTMLElement | undefined;
+  function scrollSlotIntoView(slot: number) {
+    if (!stopListEl || slot < 0) return;
+    const chip = stopListEl.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
     if (!chip) return;
     const left = chip.offsetLeft;
     const right = left + chip.offsetWidth;
@@ -62,7 +61,7 @@
   }
 
   $effect(() => {
-    void stops.length;
+    void stops.map((s) => s !== null).join(',');
     updateScrollFade();
     if (!stopListEl) return;
     const observer = new ResizeObserver(updateScrollFade);
@@ -71,11 +70,11 @@
   });
 
   $effect(() => {
-    if (freshIndex >= 0) scrollChipIntoView(freshIndex);
+    if (freshIndex >= 0) scrollSlotIntoView(freshIndex);
   });
 
   $effect(() => {
-    if (firingIndex >= 0) scrollChipIntoView(firingIndex);
+    if (firingIndex >= 0) scrollSlotIntoView(firingIndex);
   });
 
   const body = css({
@@ -87,45 +86,6 @@
     alignItems: 'flex-start',
     gap: '10px',
     pt: '4px'
-  });
-
-  const addButton = css({
-    flex: 'none',
-    mt: '4px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    h: '36px',
-    px: '10px',
-    border: '1px solid',
-    borderColor: 'rgba(228, 87, 46, 0.28)',
-    rounded: '8px',
-    bg: 'accent-soft',
-    color: 'accent-deep',
-    fontSize: '12px',
-    fontWeight: 700,
-    transition: 'background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s',
-    '&:hover:not(:disabled)': {
-      bg: 'accent',
-      borderColor: 'accent',
-      color: 'white',
-      transform: 'translateY(-1px)'
-    },
-    _disabled: {
-      opacity: 0.35,
-      cursor: 'not-allowed',
-      transform: 'none'
-    },
-    '& svg': {
-      w: '14px',
-      h: '14px'
-    },
-    _narrow: {
-      px: '8px',
-      '& span': {
-        display: 'none'
-      }
-    }
   });
 
   const stopListWrap = css({
@@ -168,18 +128,8 @@
     overflowY: 'hidden',
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin',
-    scrollbarColor: '#D8CFBF transparent',
+    scrollbarColor: 'token(colors.scrollbar) transparent',
     p: '4px 2px 6px'
-  });
-
-  const empty = css({
-    m: 0,
-    h: '36px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    fontSize: '12px',
-    color: 'muted',
-    whiteSpace: 'nowrap'
   });
 
   const hints = css({
@@ -197,6 +147,37 @@
     _mobile: {
       display: 'none'
     }
+  });
+
+  const emptySlot = css({
+    flex: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minW: '36px',
+    h: '36px',
+    px: '10px',
+    border: '1px dashed',
+    borderColor: 'line',
+    rounded: '8px',
+    bg: 'transparent',
+    color: 'muted',
+    cursor: 'pointer',
+    transition: 'border-color 0.15s, background 0.15s, color 0.15s',
+    _hover: {
+      borderStyle: 'solid',
+      borderColor: 'rgba(228, 87, 46, 0.45)',
+      bg: 'accent-soft',
+      color: 'accent-deep'
+    }
+  });
+
+  const emptyIndex = css({
+    fontFamily: 'serif',
+    fontSize: '19px',
+    fontWeight: 500,
+    lineHeight: 1,
+    letterSpacing: '-0.02em'
   });
 
   const stopChip = css({
@@ -235,7 +216,8 @@
     border: '0',
     bg: 'transparent',
     p: '7px 8px 7px 10px',
-    rounded: '8px'
+    rounded: '8px',
+    cursor: 'pointer'
   });
 
   const stopIndex = css({
@@ -271,6 +253,7 @@
     alignItems: 'center',
     justifyContent: 'center',
     p: 0,
+    cursor: 'pointer',
     transition: 'background 0.15s, color 0.15s',
     _hover: {
       bg: 'accent-soft',
@@ -286,18 +269,6 @@
 <Card title="Stops" ariaLabel="Stop points">
   <div class={body}>
     <div class={topRow}>
-      <button
-        type="button"
-        class={addButton}
-        disabled={full}
-        title={full ? 'Maximum of 10 stop points' : 'Add stop at current time (Ctrl + Space)'}
-        aria-label="Add stop at current time"
-        onclick={onAdd}
-      >
-        <Plus strokeWidth={2.4} />
-        <span>Add stop</span>
-      </button>
-
       <div class={stopListWrap} data-fade-left={canScrollLeft} data-fade-right={canScrollRight}>
         <div
           bind:this={stopListEl}
@@ -305,43 +276,54 @@
           onscroll={updateScrollFade}
           onwheel={handleWheel}
         >
-          {#if stops.length === 0}
-            <p class={empty}>No stops yet — press Ctrl + Space</p>
-          {:else}
-            {#each stops as time, index (index)}
+          {#each STOP_SLOTS as slot (slot)}
+            {@const time = stops[slot] ?? null}
+            {#if time === null}
+              <button
+                type="button"
+                class={emptySlot}
+                data-slot={slot}
+                title={`Save current time to stop ${slot} (press ${slot})`}
+                aria-label={`Save current time to stop ${slot}`}
+                onclick={() => onTrigger(slot)}
+              >
+                <span class={emptyIndex}>{slot}</span>
+              </button>
+            {:else}
               <div
                 class={stopChip}
-                data-firing={firingIndex === index}
-                data-fresh={freshIndex === index}
+                data-slot={slot}
+                data-firing={firingIndex === slot}
+                data-fresh={freshIndex === slot}
               >
                 <button
                   type="button"
                   class={stopJump}
-                  title={`Replay from ${fmtTimeMs(time)} (press ${index})`}
-                  aria-label={`Replay stop ${index} at ${fmtTimeMs(time)}`}
-                  onclick={() => onReplay(index)}
+                  title={`Replay from ${fmtTimeMs(time)} (press ${slot})`}
+                  aria-label={`Replay stop ${slot} at ${fmtTimeMs(time)}`}
+                  onclick={() => onTrigger(slot)}
                 >
-                  <span class={stopIndex} data-stop-index>{index}</span>
+                  <span class={stopIndex} data-stop-index>{slot}</span>
                   <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
                 </button>
                 <button
                   type="button"
                   class={stopX}
-                  aria-label={`Delete stop ${index} at ${fmtTimeMs(time)}`}
-                  title="Delete stop"
-                  onclick={() => onRemove(index)}
+                  aria-label={`Clear stop ${slot} at ${fmtTimeMs(time)}`}
+                  title={`Clear stop ${slot} (Shift + ${slot})`}
+                  onclick={() => onClear(slot)}
                 >
                   <X strokeWidth={2.6} />
                 </button>
               </div>
-            {/each}
-          {/if}
+            {/if}
+          {/each}
         </div>
       </div>
 
       <div class={hints}>
-        <span>0–9 replay</span>
-        <span>Ctrl+Space adds</span>
+        <span>0–9 save / play</span>
+        <span>Shift + 0–9 clear</span>
       </div>
     </div>
   </div>

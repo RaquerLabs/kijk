@@ -90,6 +90,7 @@
 
   const language = $derived(LANGUAGES.find((item) => item.code === languageCode));
   const captionKind = $derived(captionSource.toLowerCase().includes('auto') ? 'Auto' : 'Manual');
+  const captionDescription = $derived(`${languageLabel(languageCode)} · ${captionSource}`);
 
   const captionLabel = css({
     gridArea: 'meta',
@@ -156,11 +157,7 @@
       </Button>
     </div>
 
-    <span
-      class={captionLabel}
-      title={`${languageLabel(languageCode)} · ${captionSource}`}
-      aria-label={`${languageLabel(languageCode)} · ${captionSource}`}
-    >
+    <span class={captionLabel} title={captionDescription} aria-label={captionDescription}>
       {#if language?.flag}<span aria-hidden="true">{language.flag}</span>{/if}
       <span>{captionKind}</span>
     </span>

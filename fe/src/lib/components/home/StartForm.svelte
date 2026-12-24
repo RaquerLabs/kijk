@@ -65,7 +65,7 @@
     _mobile: {
       p: '12px 14px 12px 16px',
       fontSize: '14.5px',
-      rounded: '8x'
+      rounded: '8px'
     },
     _narrow: {
       p: '12px 12px 12px 14px',

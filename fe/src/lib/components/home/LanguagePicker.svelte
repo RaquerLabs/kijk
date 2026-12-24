@@ -82,7 +82,9 @@
   <span class={css({ position: 'relative', display: 'inline-flex', alignItems: 'center' })}>
     <select class={select} {value} aria-label="Lesson language" onchange={handleChange}>
       {#each LANGUAGES as language (language.code)}
-        <option value={language.code}>{language.flag} {language.label}</option>
+        <option value={language.code} selected={language.code === value}
+          >{language.flag} {language.label}</option
+        >
       {/each}
     </select>
     <ChevronDown class={caret} size={15} strokeWidth={2.3} aria-hidden="true" />

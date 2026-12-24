@@ -29,6 +29,7 @@ export default defineConfig({
           placeholder: { value: '#9A9385' },
           line: { value: '#E3DACB' },
           'line-2': { value: '#EFE8DC' },
+          scrollbar: { value: '#D8CFBF' },
           accent: { value: '#E4572E' },
           'accent-deep': { value: '#C94721' },
           'accent-soft': { value: '#FBE9DF' },
