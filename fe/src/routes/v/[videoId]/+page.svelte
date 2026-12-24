@@ -70,7 +70,10 @@
   onclick={session.handleWindowClick}
   onresize={session.handleWindowResize}
   onscroll={session.handleWindowScroll}
+  onpagehide={session.handlePageHide}
 />
+
+<svelte:document onvisibilitychange={session.handleVisibilityChange} />
 
 {#if session.loading}
   {#key session.loadGeneration}
@@ -132,6 +135,8 @@
         <Player
           bind:this={player}
           videoId={lesson.videoId}
+          initialTime={session.initialTime}
+          onReady={session.handlePlayerReady}
           onStateChange={session.handlePlayerState}
         />
       </VideoPanel>

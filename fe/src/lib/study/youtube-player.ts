@@ -46,6 +46,7 @@ declare global {
 export interface CreateYouTubePlayerOptions {
   element: HTMLElement;
   videoId: string;
+  initialTime?: number;
   onStateChange?: (state: PlayerState) => void;
   onError?: (message: string) => void;
 }
@@ -125,6 +126,7 @@ function styleIframe(iframe: HTMLIFrameElement) {
 export async function createYouTubePlayer({
   element,
   videoId,
+  initialTime = 0,
   onStateChange,
   onError
 }: CreateYouTubePlayerOptions): Promise<YouTubePlayerController> {
@@ -134,15 +136,20 @@ export async function createYouTubePlayer({
   let readyPlayer: YouTubePlayerInstance | undefined;
   let isReady = false;
 
+  const startSeconds =
+    Number.isFinite(initialTime) && initialTime > 0 ? Math.floor(initialTime) : 0;
+  const playerVars: Record<string, string | number> = {
+    rel: 0,
+    playsinline: 1
+  };
+  if (startSeconds > 0) playerVars.start = startSeconds;
+
   try {
     apiPlayer = new api.Player(element, {
       videoId,
       width: '100%',
       height: '100%',
-      playerVars: {
-        rel: 0,
-        playsinline: 1
-      },
+      playerVars,
       events: {
         onReady: (event) => {
           isReady = true;

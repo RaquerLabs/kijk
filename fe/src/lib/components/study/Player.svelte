@@ -7,9 +7,13 @@
 
   let {
     videoId,
+    initialTime = 0,
+    onReady,
     onStateChange
   }: {
     videoId: string;
+    initialTime?: number;
+    onReady?: () => void;
     onStateChange?: (state: PlayerState) => void;
   } = $props();
 
@@ -25,6 +29,7 @@
       const created = await createYouTubePlayer({
         element: hostEl,
         videoId,
+        initialTime,
         onStateChange: (state) => onStateChange?.(state),
         onError: (message) => {
           errorMessage = message;
@@ -36,6 +41,7 @@
         return;
       }
       player = created;
+      onReady?.();
     } catch (error) {
       if (destroyed) return;
       errorMessage = error instanceof Error ? error.message : 'Could not load the YouTube player.';
