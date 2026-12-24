@@ -4,5 +4,5 @@ This is a template for new Web projects.
 
 ## Default SU login
 
-- User: `g@g.g`
+- User: `a@b.c`
 - Pass: `123456789`
