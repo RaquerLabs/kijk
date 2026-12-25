@@ -29,13 +29,15 @@
     class?: string;
   } = $props();
 
+  const isIconSize = $derived(size === 'icon' || size === 'iconMd');
+
   const baseClass = $derived(
     css({
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: centered ? 'center' : 'flex-start',
-      flex: fit ? 'none' : undefined,
-      w: fit ? 'auto' : '100%',
+      flex: fit || isIconSize ? 'none' : undefined,
+      w: isIconSize ? undefined : fit ? 'auto' : '100%',
       rounded: '8px',
       fontSize: '12px',
       fontWeight: 600,

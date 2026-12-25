@@ -40,10 +40,7 @@
     scroller.scrollToLine(line, smooth);
   }
 
-  const hasDisplayTokens = $derived(
-    lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)))
-  );
-  const separatesWordsWithSpace = $derived(lesson.languageCode !== 'zh' || hasDisplayTokens);
+  const isChinese = $derived(lesson.languageCode === 'zh');
 
   function lineState(lineIndex: number): 'past' | 'current' | undefined {
     if (lineIndex < currentLine) return 'past';
@@ -93,7 +90,10 @@
   const lineListClass = css({
     display: 'flex',
     flexDirection: 'column',
-    gap: '1px'
+    gap: '1px',
+    '&[data-chinese="true"]': {
+      gap: '6px'
+    }
   });
 
   const lineClass = css({
@@ -107,6 +107,14 @@
     color: 'ink',
     opacity: 0.44,
     transition: 'opacity 0.25s ease',
+    '&[data-chinese="true"]': {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'flex-end',
+      columnGap: '2px',
+      rowGap: '6px',
+      lineHeight: 1.25
+    },
     '&[data-state="past"]': {
       opacity: 0.32
     },
@@ -117,7 +125,11 @@
       fontSize: '20px',
       lineHeight: 1.78,
       p: '5px 6px',
-      m: '0 -6px'
+      m: '0 -6px',
+      '&[data-chinese="true"]': {
+        columnGap: '1px',
+        rowGap: '5px'
+      }
     }
   });
 
@@ -133,6 +145,11 @@
     transition: 'background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease',
     cursor: 'pointer',
     WebkitTapHighlightColor: 'transparent',
+    '&[data-chinese="true"]': {
+      display: 'inline-flex',
+      alignItems: 'flex-end',
+      p: '3px 5px 3px'
+    },
     _hover: {
       bg: 'accent-wash',
       color: 'ink'
@@ -142,6 +159,9 @@
       color: 'white',
       boxShadow: '0 3px 10px rgba(228, 87, 46, 0.25)',
       opacity: 1
+    },
+    '&[data-active="true"] [data-pinyin]': {
+      color: 'rgba(255, 255, 255, 0.92)'
     },
     '&[data-selected="true"]': {
       boxShadow: '0 0 0 2px token(colors.card), 0 0 0 4px token(colors.accent)'
@@ -165,7 +185,41 @@
       bg: 'white'
     },
     _mobile: {
-      p: '1px 3px'
+      p: '1px 3px',
+      '&[data-chinese="true"]': {
+        p: '2px 4px 2px'
+      }
+    }
+  });
+
+  const rubyStackClass = css({
+    display: 'inline-flex',
+    flexDirection: 'column',
+    alignItems: 'center'
+  });
+
+  const pinyinClass = css({
+    fontFamily: 'sans',
+    fontSize: '11.5px',
+    fontWeight: 500,
+    lineHeight: 1.15,
+    minH: '1.15em',
+    letterSpacing: '0.01em',
+    color: 'ink-2',
+    whiteSpace: 'nowrap',
+    mb: '1px',
+    _mobile: {
+      fontSize: '10.5px'
+    }
+  });
+
+  const hanziClass = css({
+    fontSize: '24px',
+    lineHeight: 1.2,
+    letterSpacing: '0.02em',
+    whiteSpace: 'nowrap',
+    _mobile: {
+      fontSize: '21px'
     }
   });
 
@@ -214,24 +268,42 @@
   </Button>
 
   <div bind:this={transcriptScrollEl} class={scrollAreaClass} onscroll={handleScroll}>
-    <div class={lineListClass}>
+    <div class={lineListClass} data-chinese={isChinese || undefined}>
       {#each lesson.lines as line, lineIndex (lineIndex)}
-        <p class={lineClass} data-line={lineIndex} data-state={lineState(lineIndex)}>
+        <p
+          class={lineClass}
+          data-line={lineIndex}
+          data-chinese={isChinese || undefined}
+          data-state={lineState(lineIndex)}
+        >
           {#each line.w as token, wi (token.idx)}
+            {@const hasPinyin = Boolean(token.display && token.display !== token.w)}
+            {@const pinyin = hasPinyin ? token.display : ''}
             {@const label = token.display ?? token.w}
+            {@const ariaWord = hasPinyin ? `${token.w} (${token.display})` : label}
             <button
               type="button"
               class={wordClass}
               data-word
-              aria-label={`${label} — see meaning`}
+              data-chinese={isChinese || undefined}
+              aria-label={`${ariaWord} — see meaning`}
               data-active={activeIdx === token.idx}
               data-selected={selectedIdx === token.idx}
               data-saved={savedKeys.has(token.lemma)}
               onclick={(event) => {
                 event.stopPropagation();
                 onSelectWord(token.idx, event.currentTarget);
-              }}>{label}{token.p ?? ''}</button
-            >{wi < line.w.length - 1 && separatesWordsWithSpace ? ' ' : ''}
+              }}
+            >
+              {#if isChinese}
+                <span class={rubyStackClass}>
+                  <span class={pinyinClass} data-pinyin>{pinyin}</span>
+                  <span class={hanziClass}>{token.w}</span>
+                </span>{#if token.p}<span class={hanziClass}>{token.p}</span>{/if}
+              {:else}
+                {label}{token.p ?? ''}
+              {/if}
+            </button>{!isChinese && wi < line.w.length - 1 ? ' ' : ''}
           {/each}
         </p>
       {/each}
