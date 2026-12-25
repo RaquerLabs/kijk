@@ -27,6 +27,7 @@ export interface LessonVocabulary {
 
 interface WordAccumulator {
   key: string;
+  lemmaLabel: string;
   entry: DictionaryEntry;
   count: number;
   firstTime: number;
@@ -54,8 +55,10 @@ export function buildLessonVocabulary(
     if (!key) continue;
 
     const existing = accumulators.get(key);
+    const entry = dictForWord(token.w, lesson.languageCode, dictionary);
     if (existing) {
       existing.count++;
+      if (!existing.lemmaLabel && entry.l) existing.lemmaLabel = entry.l;
       if (!existing.pinyin && token.display && token.display !== token.w) {
         existing.pinyin = token.display;
       }
@@ -63,9 +66,9 @@ export function buildLessonVocabulary(
       continue;
     }
 
-    const entry = dictForWord(token.w, lesson.languageCode, dictionary);
     const acc: WordAccumulator = {
       key,
+      lemmaLabel: entry.l ?? '',
       entry,
       count: 1,
       firstTime: token.s,
@@ -91,10 +94,10 @@ export function buildLessonVocabulary(
     if (acc.count >= 2) repeatedCount++;
 
     const headword = pickHeadword(acc, isChinese);
-    const lemmaEntry = acc.entry.l
-      ? dictForWord(acc.entry.l, lesson.languageCode, dictionary)
-      : acc.entry;
-    const primaryEntry = lemmaEntry.g !== '—' ? lemmaEntry : acc.entry;
+    const lemmaEntry = dictForWord(headword, lesson.languageCode, dictionary);
+    const samePartOfSpeech = !acc.entry.pos || !lemmaEntry.pos || lemmaEntry.pos === acc.entry.pos;
+    const useLemmaEntry = lemmaEntry.g !== '—' && (samePartOfSpeech || acc.entry.g === '—');
+    const primaryEntry = useLemmaEntry ? lemmaEntry : acc.entry;
     const gloss = primaryEntry.g;
     const pos = primaryEntry.pos || acc.entry.pos;
     const also = primaryEntry.also?.length ? primaryEntry.also : (acc.entry.also ?? []);
@@ -148,19 +151,12 @@ function recordSurfaceForm(acc: WordAccumulator, rawWord: string) {
 }
 
 function pickHeadword(acc: WordAccumulator, isChinese: boolean): string {
-  if (acc.entry.l) return acc.entry.l;
+  if (acc.lemmaLabel) return acc.lemmaLabel;
+  // When multiple distinct forms share a lemma key, display the lemma key itself rather than an inflected surface form.
+  if (acc.surfaceOrder.length > 1) return acc.key;
 
-  let bestForm = acc.key;
-  let bestCount = -1;
-  for (const form of acc.surfaceOrder) {
-    const count = acc.surfaceCounts.get(form) ?? 0;
-    if (count > bestCount) {
-      bestCount = count;
-      bestForm = form;
-    }
-  }
-
-  return isChinese ? bestForm : bestForm.toLowerCase();
+  const onlyForm = acc.surfaceOrder[0] ?? acc.key;
+  return isChinese ? onlyForm : onlyForm.toLowerCase();
 }
 
 function collectVariantForms(

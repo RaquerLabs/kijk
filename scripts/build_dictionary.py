@@ -70,7 +70,7 @@ POS_LABELS = {
 
 # Higher priority = preferred when multiple entries share the same normalized key.
 POS_PRIORITY = {
-    "verb": 90,
+    "verb": 95,
     "noun": 88,
     "adjective": 86,
     "adverb": 84,
@@ -86,6 +86,28 @@ POS_PRIORITY = {
     "proper noun": 40,
     "phrase": 30,
 }
+
+# Senses tagged with these are deprioritized so obsolete/dialectal homographs do not shadow modern words.
+DEMOTED_SENSE_TAGS = {
+    "obsolete",
+    "archaic",
+    "dated",
+    "historical",
+    "alt-of",
+    "dialectal",
+    "regional",
+    "rare",
+    "misspelling",
+}
+
+DEMOTED_GLOSS_PREFIXES = (
+    "obsolete ",
+    "archaic ",
+    "dated ",
+    "alternative form of ",
+    "alternative spelling of ",
+    "misspelling of ",
+)
 
 SKIP_POS = {
     "character",
@@ -182,9 +204,18 @@ def extract_ipa(sounds: list[dict[str, Any]] | None) -> str:
     return ""
 
 
-def extract_kaikki_senses(senses: list[Any]) -> tuple[list[str], str, str]:
-    """Return (direct_glosses, form_target, form_note) for one Kaikki record."""
-    direct_glosses: list[str] = []
+def is_demoted_sense(sense: dict[str, Any], raw_gloss: str) -> bool:
+    tags = {str(tag).lower() for tag in (sense.get("tags") or [])}
+    if tags & DEMOTED_SENSE_TAGS:
+        return True
+    lower_gloss = raw_gloss.lower()
+    return lower_gloss.startswith(DEMOTED_GLOSS_PREFIXES)
+
+
+def extract_kaikki_senses(senses: list[Any]) -> tuple[list[str], bool, str, str]:
+    """Return (direct_glosses, only_demoted, form_target, form_note) for one Kaikki record."""
+    modern_glosses: list[str] = []
+    demoted_glosses: list[str] = []
     form_target = ""
     form_note = ""
 
@@ -214,15 +245,21 @@ def extract_kaikki_senses(senses: list[Any]) -> tuple[list[str], str, str]:
             continue
 
         cleaned = clean_gloss(raw_gloss)
-        if cleaned and cleaned not in direct_glosses:
-            direct_glosses.append(cleaned)
+        if not cleaned:
+            continue
+        target_bucket = demoted_glosses if is_demoted_sense(sense, raw_gloss) else modern_glosses
+        if cleaned not in target_bucket:
+            target_bucket.append(cleaned)
 
-    return direct_glosses, form_target, form_note
+    if modern_glosses:
+        return modern_glosses, False, form_target, form_note
+    return demoted_glosses, bool(demoted_glosses), form_target, form_note
 
 
 def parse_kaikki(path: Path, lang_code: str, filter_lang_code: str | None = None) -> dict[str, dict[str, Any]]:
     """Parse a Kaikki JSONL.gz dump into normalized single-word entries + resolve form_of lemmas."""
     direct: dict[str, tuple[int, dict[str, Any]]] = {}
+    direct_by_pos: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
     forms: dict[str, tuple[int, dict[str, Any]]] = {}
 
     with gzip.open(path, "rt", encoding="utf-8", errors="replace") as fh:
@@ -255,7 +292,9 @@ def parse_kaikki(path: Path, lang_code: str, filter_lang_code: str | None = None
             is_lowercase_head = raw_word.strip() == raw_word.strip().lower()
             base_score = POS_PRIORITY.get(pos, 50) + (20 if is_lowercase_head else 0) + (5 if ipa else 0)
 
-            direct_glosses, form_target, form_note = extract_kaikki_senses(rec.get("senses") or [])
+            direct_glosses, only_demoted, form_target, form_note = extract_kaikki_senses(
+                rec.get("senses") or []
+            )
 
             if direct_glosses:
                 entry = {
@@ -266,7 +305,15 @@ def parse_kaikki(path: Path, lang_code: str, filter_lang_code: str | None = None
                     "note": "",
                     "also": direct_glosses[1:4],
                 }
-                score = base_score + min(len(direct_glosses), 5)
+                demotion_penalty = 65 if only_demoted else 0
+                score = base_score + min(len(direct_glosses), 8) - demotion_penalty
+
+                prev_pos = direct_by_pos.get((norm, pos))
+                if prev_pos is None or score > prev_pos[0]:
+                    direct_by_pos[(norm, pos)] = (score, entry)
+                elif not prev_pos[1]["ipa"] and ipa:
+                    prev_pos[1]["ipa"] = ipa
+
                 prev = direct.get(norm)
                 if prev is None or score > prev[0]:
                     direct[norm] = (score, entry)
@@ -291,12 +338,19 @@ def parse_kaikki(path: Path, lang_code: str, filter_lang_code: str | None = None
 
     result: dict[str, dict[str, Any]] = {k: v[1] for k, v in direct.items()}
 
-    # Replace "inflection of X" placeholders with the base lemma's actual meaning.
-    for norm, (_, fentry) in forms.items():
-        if norm in result:
+    # Replace "inflection of X" placeholders with the matching-POS base lemma's meaning.
+    # Also allow high-scoring modern inflections (e.g. "bent", "doet") to beat obsolete words or proper nouns.
+    for norm, (form_score, fentry) in forms.items():
+        existing = direct.get(norm)
+        if existing is not None and existing[0] + 10 >= form_score:
             continue
-        target = result.get(normalize_latin(fentry["lemma"]))
-        if target:
+
+        lemma_norm = normalize_latin(fentry["lemma"])
+        pos_match = direct_by_pos.get((lemma_norm, fentry["pos"]))
+        any_match = direct.get(lemma_norm)
+        target_pair = pos_match or any_match
+        if target_pair:
+            target = target_pair[1]
             result[norm] = {
                 "gloss": target["gloss"],
                 "pos": fentry["pos"] or target["pos"],
@@ -305,7 +359,7 @@ def parse_kaikki(path: Path, lang_code: str, filter_lang_code: str | None = None
                 "note": fentry["note"],
                 "also": target["also"],
             }
-        elif fentry["gloss"]:
+        elif fentry["gloss"] and existing is None:
             result[norm] = fentry
 
     print(f"  [parsed] {lang_code} from {path.name}: {len(result):,} entries ({len(direct):,} direct, {len(result) - len(direct):,} inflected)")

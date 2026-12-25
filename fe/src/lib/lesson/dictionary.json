@@ -94,6 +94,42 @@
     "ipa": "/ɪs/",
     "note": "Zijn (to be) is irregular: ik ben, jij bent, u bent, hij is, wij zijn, jullie zijn, zij zijn."
   },
+  "zijn": {
+    "g": "to be; his",
+    "pos": "verb",
+    "ipa": "/zɛi̯n/",
+    "note": "As a verb: to be (ik ben, jij bent, hij is, wij zijn; past: was/waren, geweest). As a possessive determiner: his (zijn boek = his book).",
+    "also": ["his (possessive)", "are (plural)"]
+  },
+  "bent": {
+    "g": "are (you)",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/bɛnt/",
+    "note": "Jij bent / u bent = you are. Present singular of zijn (to be)."
+  },
+  "was": {
+    "g": "was",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/ʋɑs/",
+    "note": "Past singular of zijn (to be): ik was, jij was, hij was. As a noun (de was), it also means laundry or wax.",
+    "also": ["laundry (noun)", "wax (noun)"]
+  },
+  "waren": {
+    "g": "were",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/ˈʋaː.rə(n)/",
+    "note": "Past plural of zijn (to be): wij waren, jullie waren, zij waren."
+  },
+  "geweest": {
+    "g": "been",
+    "l": "zijn",
+    "pos": "verb",
+    "ipa": "/ɣəˈʋeːst/",
+    "note": "Past participle of zijn (to be): ik ben geweest = I have been."
+  },
   "heel": {
     "g": "very",
     "pos": "adverb",

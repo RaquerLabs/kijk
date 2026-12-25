@@ -100,4 +100,46 @@ describe('buildLessonVocabulary', () => {
       count: 2
     });
   });
+
+  it('uses the lemma as headword even when the base form appears before more frequent inflections', () => {
+    const lesson = buildLesson({
+      videoId: 'nl987654321',
+      title: 'Zijn forms',
+      channel: 'Test',
+      duration: 6,
+      language: 'Dutch',
+      languageCode: 'nl',
+      captionSource: 'manual captions',
+      cached: false,
+      captions: {
+        events: [
+          {
+            tStartMs: 0,
+            dDurationMs: 4000,
+            segs: [{ utf8: 'Zijn is is is ben geweest.' }]
+          }
+        ]
+      }
+    });
+
+    const dictionary = {
+      zijn: { g: 'to be', pos: 'verb', ipa: '/zɛi̯n/' },
+      is: { g: 'is', pos: 'verb', l: 'zijn', ipa: '/ɪs/' },
+      ben: { g: 'am', pos: 'verb', l: 'zijn', ipa: '/bɛn/' },
+      geweest: { g: 'been', pos: 'verb', l: 'zijn', ipa: '/ɣəˈʋeːst/' }
+    };
+
+    applyLessonDictionary(lesson, dictionary);
+    const vocab = buildLessonVocabulary(lesson, dictionary);
+
+    expect(vocab.words).toHaveLength(1);
+    expect(vocab.words[0]).toMatchObject({
+      key: 'zijn',
+      word: 'zijn',
+      gloss: 'to be',
+      pos: 'verb',
+      count: 6,
+      forms: ['is', 'ben', 'geweest']
+    });
+  });
 });
