@@ -159,33 +159,38 @@
       h: '13px'
     }
   });
+
+  const playerSection = css({
+    display: 'flex',
+    justifyContent: 'center',
+    w: '100%'
+  });
+
+  const playerFrame = css({
+    position: 'relative',
+    w: 'min(100%, calc(32vh * 16 / 9))',
+    aspectRatio: '16 / 9',
+    rounded: '8px',
+    overflow: 'hidden',
+    bg: '#14151a',
+    boxShadow: 'player',
+    _mobile: {
+      rounded: '8px',
+      w: '100%'
+    }
+  });
+
+  const playerHost = css({
+    position: 'absolute',
+    inset: 0,
+    w: '100%',
+    h: '100%'
+  });
 </script>
 
-<section class={css({ display: 'flex', justifyContent: 'center', w: '100%' })}>
-  <div
-    class={css({
-      position: 'relative',
-      w: 'min(100%, calc(32vh * 16 / 9))',
-      aspectRatio: '16 / 9',
-      rounded: '8px',
-      overflow: 'hidden',
-      bg: '#14151a',
-      boxShadow: 'player',
-      _mobile: {
-        rounded: '8px',
-        w: '100%'
-      }
-    })}
-  >
-    <div
-      bind:this={hostEl}
-      class={css({
-        position: 'absolute',
-        inset: 0,
-        w: '100%',
-        h: '100%'
-      })}
-    ></div>
+<section class={playerSection}>
+  <div class={playerFrame}>
+    <div bind:this={hostEl} class={playerHost}></div>
 
     {#if errorMessage}
       <div class={errorOverlay}>

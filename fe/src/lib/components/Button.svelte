@@ -4,7 +4,7 @@
   import { css, cx } from 'styled-system/css';
 
   type ButtonVariant = 'default' | 'dashed' | 'ghost' | 'plain';
-  type ButtonSize = 'md' | 'sm' | 'icon';
+  type ButtonSize = 'md' | 'sm' | 'iconMd' | 'icon';
 
   let {
     active,
@@ -123,6 +123,15 @@
       minW: '36px',
       h: '36px',
       px: '10px',
+      '& svg': {
+        w: '14px',
+        h: '14px'
+      }
+    }),
+    iconMd: css({
+      w: '30px',
+      h: '30px',
+      p: 0,
       '& svg': {
         w: '14px',
         h: '14px'

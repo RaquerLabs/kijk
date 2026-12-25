@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { page } from '$app/state';
   import { css } from 'styled-system/css';
   import {
@@ -59,12 +59,53 @@
     session.toggleWordsModal();
   }
 
-  onMount(() => {
-    savePreferredLanguage(routeLanguageCode);
-    session.startLoading(page.params.videoId ?? '', routeLanguageCode);
+  let loadedRouteKey = '';
+
+  $effect(() => {
+    const videoId = routeVideoId;
+    const languageCode = routeLanguageCode;
+    if (!videoId) return;
+
+    const routeKey = `${videoId}:${languageCode}`;
+    if (routeKey === loadedRouteKey) return;
+    loadedRouteKey = routeKey;
+
+    untrack(() => {
+      savePreferredLanguage(languageCode);
+      session.startLoading(videoId, languageCode);
+    });
   });
 
   onDestroy(session.destroy);
+
+  const studyScreenClass = css({
+    position: 'relative',
+    zIndex: 1,
+    h: '100dvh',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    animationName: 'screenIn',
+    animationDuration: '280ms',
+    animationTimingFunction: 'ease',
+    animationFillMode: 'both',
+    _motionReduce: {
+      animationName: 'none'
+    }
+  });
+
+  const studyLayoutClass = css({
+    w: 'min(840px, 100%)',
+    h: '100%',
+    mx: 'auto',
+    p: '12px 16px 20px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    _mobile: {
+      p: '10px 10px 24px',
+      gap: '10px'
+    }
+  });
 </script>
 
 <svelte:head>
@@ -94,37 +135,8 @@
     />
   {/key}
 {:else if lesson}
-  <section
-    class={css({
-      position: 'relative',
-      zIndex: 1,
-      h: '100dvh',
-      overflowY: 'auto',
-      overscrollBehavior: 'contain',
-      animationName: 'screenIn',
-      animationDuration: '280ms',
-      animationTimingFunction: 'ease',
-      animationFillMode: 'both',
-      _motionReduce: {
-        animationName: 'none'
-      }
-    })}
-  >
-    <main
-      class={css({
-        w: 'min(840px, 100%)',
-        h: '100%',
-        mx: 'auto',
-        p: '12px 16px 20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        _mobile: {
-          p: '10px 10px 24px',
-          gap: '10px'
-        }
-      })}
-    >
+  <section class={studyScreenClass}>
+    <main class={studyLayoutClass}>
       <VideoPanel
         title={lesson.title}
         languageCode={lesson.languageCode}

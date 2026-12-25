@@ -14,15 +14,10 @@ import {
   type Lesson,
   type SavedWord
 } from '$lib/lesson';
-import {
-  ARROW_SEEK_CHAIN_MS,
-  ARROW_SEEK_INTERVAL_MS,
-  MOBILE_BREAKPOINT,
-  SPEECH_LOCALES,
-  TIME_SAVE_INTERVAL_MS,
-  TIME_SAVE_MIN_DELTA_S
-} from './constants';
+import { MOBILE_BREAKPOINT, TIME_SAVE_INTERVAL_MS, TIME_SAVE_MIN_DELTA_S } from './constants';
+import { createArrowSeekCoalescer } from './arrow-seek';
 import { digitSlotFromEvent, isTypingTarget, spaceBelongsToFocusedControl } from './keyboard';
+import { speakLessonWord } from './speech';
 import { createEmptyStops, loadStudyState, saveStudyState } from './storage';
 import type { PlayerState, StopSlot, StudySession, StudyView, WordCardPosition } from './types';
 import { computeWordCardPosition } from './word-card-position';
@@ -43,10 +38,6 @@ export function createStudySession(view: StudyView): StudySession {
   let lastSavedTime = 0;
   let lastTimeSaveAt = 0;
   let playerState: PlayerState = 'unstarted';
-  let arrowSeekTarget: number | null = null;
-  let arrowSeekAt = 0;
-  let arrowSeekLastSentAt = 0;
-  let arrowSeekTimer: ReturnType<typeof setTimeout> | undefined;
   let rate = $state(1);
   let activeIdx = $state(-1);
   let currentLine = $state(-1);
@@ -87,7 +78,19 @@ export function createStudySession(view: StudyView): StudySession {
   );
   const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
 
+  const arrowSeeker = createArrowSeekCoalescer((targetSeconds) => {
+    if (playerState !== 'playing') view.playerPause();
+    seekTo(targetSeconds);
+  });
+
   function startLoading(videoId: string, languageCode: string, showLoading = false) {
+    persistState(liveCurrentTime());
+    arrowSeeker.reset();
+    clearTimeout(snippetTimer);
+    playerReady = false;
+    pendingSeekTime = null;
+    playerState = 'unstarted';
+
     const generation = ++loadGeneration;
     activeVideoId = videoId;
     activeLanguageCode = languageCode;
@@ -103,28 +106,37 @@ export function createStudySession(view: StudyView): StudySession {
     void checkCacheAndLoad(videoId, languageCode, generation);
   }
 
+  async function hydrateLesson(nextLesson: Lesson, generation: number): Promise<boolean> {
+    const entries = await fetchLessonDictionary(nextLesson);
+    if (generation !== loadGeneration) return false;
+
+    applyLessonDictionary(nextLesson, entries);
+    lesson = nextLesson;
+    lessonDictionary = entries;
+    return true;
+  }
+
+  function handleLoadFailure(error: unknown, generation: number) {
+    if (generation !== loadGeneration) return;
+    loading = true;
+    loadError = error instanceof Error ? error.message : 'Could not load this lesson.';
+  }
+
   async function checkCacheAndLoad(videoId: string, languageCode: string, generation: number) {
     try {
       const cachedLesson = await fetchCachedLesson(videoId, languageCode);
       if (generation !== loadGeneration) return;
 
       if (cachedLesson) {
-        const entries = await fetchLessonDictionary(cachedLesson);
-        if (generation !== loadGeneration) return;
-
-        applyLessonDictionary(cachedLesson, entries);
-        lesson = cachedLesson;
-        lessonDictionary = entries;
-        beginStudy();
+        const isCurrent = await hydrateLesson(cachedLesson, generation);
+        if (isCurrent) beginStudy();
         return;
       }
 
       loading = true;
       void loadUncachedLesson(videoId, languageCode, generation);
     } catch (error) {
-      if (generation !== loadGeneration) return;
-      loading = true;
-      loadError = error instanceof Error ? error.message : 'Could not load this lesson.';
+      handleLoadFailure(error, generation);
     }
   }
 
@@ -133,18 +145,13 @@ export function createStudySession(view: StudyView): StudySession {
       const result = await fetchLesson(videoId, languageCode);
       if (generation !== loadGeneration) return;
 
-      const entries = await fetchLessonDictionary(result);
-      if (generation !== loadGeneration) return;
+      const isCurrent = await hydrateLesson(result, generation);
+      if (!isCurrent) return;
 
-      applyLessonDictionary(result, entries);
-      lesson = result;
-      lessonDictionary = entries;
       loading = true;
       if (enterRequested) beginStudy();
     } catch (error) {
-      if (generation !== loadGeneration) return;
-      loading = true;
-      loadError = error instanceof Error ? error.message : 'Could not load this lesson.';
+      handleLoadFailure(error, generation);
     }
   }
 
@@ -219,10 +226,7 @@ export function createStudySession(view: StudyView): StudySession {
     playerReady = false;
     pendingSeekTime = null;
     playerState = 'unstarted';
-    arrowSeekTarget = null;
-    arrowSeekLastSentAt = 0;
-    clearTimeout(arrowSeekTimer);
-    arrowSeekTimer = undefined;
+    arrowSeeker.reset();
     if (initialScrollRafId !== undefined) cancelAnimationFrame(initialScrollRafId);
     initialScrollRafId = undefined;
     rate = 1;
@@ -292,9 +296,14 @@ export function createStudySession(view: StudyView): StudySession {
     rafId = requestAnimationFrame(tick);
   }
 
+  function clampToDuration(time: number): number {
+    const duration = lesson?.duration ?? 0;
+    if (duration <= 0) return Math.max(0, time);
+    return Math.max(0, Math.min(duration, time));
+  }
+
   function seekTo(time: number) {
-    const maxDuration = lesson?.duration ?? 0;
-    const target = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, time)) : Math.max(0, time);
+    const target = clampToDuration(time);
 
     currentTime = target;
     updateAt(target);
@@ -312,35 +321,8 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function seekBySeconds(deltaSeconds: number) {
-    const playerTime = liveCurrentTime();
-    const now = performance.now();
-    const hasRecentArrowSeek = arrowSeekTarget !== null && now - arrowSeekAt < ARROW_SEEK_CHAIN_MS;
-    const chainedTarget = hasRecentArrowSeek ? arrowSeekTarget : null;
-    const baseTime = chainedTarget ?? playerTime;
-    arrowSeekTarget = Math.max(0, baseTime + deltaSeconds);
-    arrowSeekAt = now;
     closeCard();
-
-    if (arrowSeekTimer !== undefined) return;
-
-    const elapsedSinceSend = now - arrowSeekLastSentAt;
-    if (elapsedSinceSend >= ARROW_SEEK_INTERVAL_MS) {
-      sendArrowSeek();
-      return;
-    }
-
-    // Coalesce held-key repeats: YouTube drops seek/cue calls sent closer than its load latency.
-    arrowSeekTimer = setTimeout(() => {
-      arrowSeekTimer = undefined;
-      sendArrowSeek();
-    }, ARROW_SEEK_INTERVAL_MS - elapsedSinceSend);
-  }
-
-  function sendArrowSeek() {
-    if (arrowSeekTarget === null) return;
-    arrowSeekLastSentAt = performance.now();
-    if (playerState !== 'playing') view.playerPause();
-    seekTo(arrowSeekTarget);
+    arrowSeeker.stepBy(deltaSeconds, liveCurrentTime());
   }
 
   function handlePlayerReady() {
@@ -396,8 +378,7 @@ export function createStudySession(view: StudyView): StudySession {
   function saveStopAt(slot: number, time: number) {
     if (slot < 0 || slot >= MAX_STOPS) return;
 
-    const maxDuration = lesson?.duration ?? 0;
-    const clamped = maxDuration > 0 ? Math.max(0, Math.min(maxDuration, time)) : Math.max(0, time);
+    const clamped = clampToDuration(time);
     const rounded = Math.round(clamped * 1000) / 1000;
     stops[slot] = rounded;
     persistState();
@@ -582,32 +563,9 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function speakWord() {
-    const token = selectedToken;
-    if (!token) return;
-
-    if (!('speechSynthesis' in window)) {
-      toast('Audio is not available in this preview.');
-      return;
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(token.w);
-      const locale = SPEECH_LOCALES[lesson?.languageCode ?? ''] ?? 'en-US';
-      const langPrefix = locale.split('-')[0].toLowerCase();
-      utterance.lang = locale;
-      utterance.rate = 0.85;
-
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const matchingVoice = voices.find((voice) =>
-        voice.lang?.toLowerCase().startsWith(langPrefix)
-      );
-      if (matchingVoice) utterance.voice = matchingVoice;
-
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      toast('Audio is not available in this preview.');
-    }
+    if (!selectedToken) return;
+    const started = speakLessonWord(selectedToken.w, lesson?.languageCode);
+    if (!started) toast('Audio is not available in this preview.');
   }
 
   function replayClip() {
@@ -676,8 +634,7 @@ export function createStudySession(view: StudyView): StudySession {
     rafId = undefined;
     if (initialScrollRafId !== undefined) cancelAnimationFrame(initialScrollRafId);
     initialScrollRafId = undefined;
-    clearTimeout(arrowSeekTimer);
-    arrowSeekTimer = undefined;
+    arrowSeeker.reset();
     clearTimeout(toastTimer);
     clearTimeout(snippetTimer);
     clearTimeout(freshTimer);

@@ -44,8 +44,7 @@ interface LineDraft {
 
 export function buildLesson(payload: LessonPayload): Lesson {
   const lineDrafts = buildLineDrafts(payload.captions, payload.languageCode);
-  const lines = buildLessonLines(lineDrafts);
-  const { tokens, tokenStart } = buildTokens(lines, payload.languageCode);
+  const { lines, tokens } = buildLessonLines(lineDrafts, payload.languageCode);
   const lastWordEnd = tokens.at(-1)?.e ?? 0;
 
   return {
@@ -58,8 +57,7 @@ export function buildLesson(payload: LessonPayload): Lesson {
     captionSource: payload.captionSource,
     cached: payload.cached,
     lines,
-    tokens,
-    tokenStart
+    tokens
   };
 }
 
@@ -215,8 +213,11 @@ function placeBySegmentOffsets(
   return words;
 }
 
-function buildLessonLines(lines: LineDraft[]): LessonLine[] {
-  const allWords = lines.flatMap((line) => line.words);
+function buildLessonLines(
+  lineDrafts: LineDraft[],
+  languageCode: string
+): { lines: LessonLine[]; tokens: Token[] } {
+  const allWords = lineDrafts.flatMap((line) => line.words);
   const starts = allWords.map((word) => msToSeconds(word.startMs));
   const ends = allWords.map((word, index) => {
     const start = starts[index];
@@ -230,47 +231,30 @@ function buildLessonLines(lines: LineDraft[]): LessonLine[] {
     return roundToMillis(boundedEnd);
   });
 
-  const result: LessonLine[] = [];
-  let wordIndex = 0;
-
-  for (const line of lines) {
-    const words: LessonWord[] = line.words.map((word) => {
-      const index = wordIndex++;
-      const lessonWord: LessonWord = {
-        w: word.w,
-        s: starts[index],
-        e: ends[index]
-      };
-      if (word.p) lessonWord.p = word.p;
-      return lessonWord;
-    });
-    result.push({ tr: '', w: words });
-  }
-
-  return result;
-}
-
-function buildTokens(
-  lines: LessonLine[],
-  languageCode: string
-): { tokens: Token[]; tokenStart: number[] } {
+  const lines: LessonLine[] = [];
   const tokens: Token[] = [];
-  const tokenStart: number[] = [];
 
-  lines.forEach((line, lineIndex) => {
-    tokenStart.push(tokens.length);
-    line.w.forEach((word, li) => {
-      tokens.push({
-        ...word,
-        idx: tokens.length,
+  lineDrafts.forEach((draft, lineIndex) => {
+    const lineTokens: Token[] = draft.words.map((word, wordInLine) => {
+      const idx = tokens.length + wordInLine;
+      const token: Token = {
+        w: word.w,
+        s: starts[idx],
+        e: ends[idx],
+        idx,
         line: lineIndex,
-        li,
+        li: wordInLine,
         lemma: lemmaKey(word.w, languageCode)
-      });
+      };
+      if (word.p) token.p = word.p;
+      return token;
     });
+
+    tokens.push(...lineTokens);
+    lines.push({ tr: '', w: lineTokens });
   });
 
-  return { tokens, tokenStart };
+  return { lines, tokens };
 }
 
 function msToSeconds(ms: number): number {
@@ -292,17 +276,14 @@ export function applyLessonDictionary(
     if (!showPinyin) continue;
 
     const pinyin = dictForWord(token.w, lesson.languageCode, entries).ipa?.trim();
-    if (!pinyin) continue;
-
-    token.display = pinyin;
-    const lineWord = lesson.lines[token.line]?.w[token.li];
-    if (lineWord) lineWord.display = pinyin;
+    if (pinyin) token.display = pinyin;
   }
 }
 
-export function formatTranscriptText(
-  lesson: Pick<Lesson, 'lines'> & { languageCode?: string }
-): string {
+export function formatTranscriptText(lesson: {
+  lines: { tr?: string; w: LessonWord[] }[];
+  languageCode?: string;
+}): string {
   if (lesson.lines.length === 0) return '';
   const hasDisplayText = lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)));
   const separator = lesson.languageCode === 'zh' && !hasDisplayText ? '' : ' ';

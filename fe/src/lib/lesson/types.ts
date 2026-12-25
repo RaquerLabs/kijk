@@ -8,7 +8,7 @@ export interface LessonWord {
 
 export interface LessonLine {
   tr: string;
-  w: LessonWord[];
+  w: Token[];
 }
 
 export interface DictionaryEntry {
@@ -44,7 +44,6 @@ export interface Lesson {
   cached: boolean;
   lines: LessonLine[];
   tokens: Token[];
-  tokenStart: number[];
 }
 
 export interface Json3Segment {

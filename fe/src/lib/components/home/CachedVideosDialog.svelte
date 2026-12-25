@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { ChevronRight, History } from '@lucide/svelte';
   import { css } from 'styled-system/css';
-  import Modal from '$lib/components/Modal.svelte';
+  import { Modal } from '$lib/components';
   import { fetchCachedVideos, fmtVideoLength, type CachedVideo } from '$lib/lesson';
 
   const MS_PER_MINUTE = 60_000;

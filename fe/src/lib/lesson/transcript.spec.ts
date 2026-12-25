@@ -93,6 +93,7 @@ describe('transcript download helpers', () => {
     });
 
     expect(lesson.tokens.every((token) => Boolean(token.display))).toBe(true);
+    expect(lesson.lines[0].w[0]).toBe(lesson.tokens[0]);
     expect(formatTranscriptText(lesson)).toContain('jīn tiān');
     expect(formatTranscriptText(lesson)).toContain('xué xí');
     expect(formatTranscriptText(lesson)).toContain('Zhōng wén。');

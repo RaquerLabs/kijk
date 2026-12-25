@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
-  import Modal from '$lib/components/Modal.svelte';
+  import { Button, Modal } from '$lib/components';
   import type { SavedWord } from '$lib/lesson';
 
   let {
@@ -14,77 +14,70 @@
     onRemoveSaved: (key: string) => void;
   } = $props();
 
-  const removeButton = css({
-    flex: 'none',
-    border: '0',
-    bg: 'transparent',
+  const wordCount = $derived(savedWords.length);
+  const subtitle = $derived(
+    wordCount === 0
+      ? 'Words you save from a lesson appear here.'
+      : `${wordCount} saved ${wordCount === 1 ? 'word' : 'words'}`
+  );
+
+  const wrapperClass = css({ display: 'contents' });
+  const listClass = css({ display: 'flex', flexDirection: 'column', gap: '2px' });
+
+  const emptyMessageClass = css({
+    m: 0,
+    p: '14px 4px 8px',
+    fontSize: '13.5px',
     color: 'muted',
-    p: '6px',
-    rounded: '8px',
+    lineHeight: 1.5
+  });
+
+  const rowClass = css({
     display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    p: '8px 6px',
+    rounded: '8px',
     _hover: {
-      color: 'accent-deep',
-      bg: 'accent-soft'
-    },
-    '& svg': {
-      w: '13px',
-      h: '13px'
+      bg: 'paper'
     }
+  });
+
+  const wordInfoClass = css({ minW: 0 });
+
+  const wordTextClass = css({
+    fontFamily: 'serif',
+    fontSize: '19px',
+    fontWeight: 500,
+    mr: '7px'
+  });
+
+  const glossTextClass = css({
+    fontSize: '13px',
+    color: 'muted'
   });
 </script>
 
-<div data-words-modal class={css({ display: 'contents' })}>
-  <Modal
-    title="Word list"
-    subtitle={savedWords.length === 0
-      ? 'Words you save from a lesson appear here.'
-      : `${savedWords.length} saved ${savedWords.length === 1 ? 'word' : 'words'}`}
-    {onClose}
-  >
-    <div class={css({ display: 'flex', flexDirection: 'column', gap: '2px' })}>
-      {#if savedWords.length === 0}
-        <p
-          class={css({
-            m: 0,
-            p: '14px 4px 8px',
-            fontSize: '13.5px',
-            color: 'muted',
-            lineHeight: 1.5
-          })}
-        >
+<div data-words-modal class={wrapperClass}>
+  <Modal title="Word list" {subtitle} {onClose}>
+    <div class={listClass}>
+      {#if wordCount === 0}
+        <p class={emptyMessageClass}>
           No saved words yet. Click a word in the transcript and save it to build your list.
         </p>
       {:else}
         {#each savedWords as item (item.key)}
-          <div
-            class={css({
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              p: '8px 6px',
-              rounded: '8px',
-              _hover: {
-                bg: 'paper'
-              }
-            })}
-          >
-            <div class={css({ minW: 0 })}>
-              <b
-                class={css({
-                  fontFamily: 'serif',
-                  fontSize: '19px',
-                  fontWeight: 500,
-                  mr: '7px'
-                })}
-              >
-                {item.word}
-              </b>
-              <span class={css({ fontSize: '13px', color: 'muted' })}>{item.gloss}</span>
+          <div class={rowClass}>
+            <div class={wordInfoClass}>
+              <b class={wordTextClass}>{item.word}</b>
+              <span class={glossTextClass}>{item.gloss}</span>
             </div>
-            <button
-              type="button"
-              class={removeButton}
+            <Button
+              variant="ghost"
+              size="iconMd"
+              centered
+              fit
               aria-label={`Remove ${item.word}`}
               onclick={(event) => {
                 event.stopPropagation();
@@ -92,7 +85,7 @@
               }}
             >
               <X strokeWidth={2.3} />
-            </button>
+            </Button>
           </div>
         {/each}
       {/if}

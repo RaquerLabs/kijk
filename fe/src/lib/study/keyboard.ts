@@ -11,14 +11,23 @@ export function digitSlotFromEvent(event: KeyboardEvent): number | null {
   return null;
 }
 
+function isClosestCapable(target: EventTarget | null): target is Element {
+  return (
+    target !== null &&
+    typeof target === 'object' &&
+    'closest' in target &&
+    typeof (target as Element).closest === 'function'
+  );
+}
+
 export function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
+  if (!isClosestCapable(target)) return false;
   return target.closest('input, textarea, select, [contenteditable="true"]') !== null;
 }
 
 export function spaceBelongsToFocusedControl(target: EventTarget | null): boolean {
   if (isTypingTarget(target)) return true;
-  if (!(target instanceof Element)) return false;
+  if (!isClosestCapable(target)) return false;
 
   // Word buttons keep focus after a click; space must resume playback, not reopen the word.
   if (target.closest('[data-word]')) return false;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronDown, Download } from '@lucide/svelte';
   import { css } from 'styled-system/css';
-  import { Card } from '$lib/components';
+  import { Button, Card } from '$lib/components';
   import { formatTranscriptText, transcriptFilename, type Lesson } from '$lib/lesson';
   import { createTranscriptScroller } from '$lib/study/transcript-scroll';
 
@@ -28,11 +28,11 @@
   } = $props();
 
   let transcriptScrollEl = $state<HTMLDivElement>();
-  const lineEls: (HTMLParagraphElement | undefined)[] = [];
 
   const scroller = createTranscriptScroller({
     getContainer: () => transcriptScrollEl,
-    getLine: (line) => lineEls[line],
+    getLine: (line) =>
+      transcriptScrollEl?.querySelector<HTMLElement>(`[data-line="${line}"]`) ?? undefined,
     onManualScroll: () => onManualScroll()
   });
 
@@ -40,10 +40,10 @@
     scroller.scrollToLine(line, smooth);
   }
 
-  const separatesWordsWithSpace = $derived(
-    lesson.languageCode !== 'zh' ||
-      lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)))
+  const hasDisplayTokens = $derived(
+    lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)))
   );
+  const separatesWordsWithSpace = $derived(lesson.languageCode !== 'zh' || hasDisplayTokens);
 
   function lineState(lineIndex: number): 'past' | 'current' | undefined {
     if (lineIndex < currentLine) return 'past';
@@ -69,52 +69,31 @@
     URL.revokeObjectURL(url);
   }
 
-  const downloadButton = css({
+  const downloadButtonPosition = css({
     position: 'absolute',
     bottom: '10px',
-    right: '10px',
-    zIndex: 5,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '5px',
-    h: '30px',
-    px: '9px',
-    border: '1px solid',
-    borderColor: 'line',
-    bg: 'card',
-    rounded: '8px',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: 'ink-2',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-    transition: 'background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s',
-    '&:hover:not(:disabled)': {
-      bg: 'accent-soft',
-      borderColor: 'rgba(228, 87, 46, 0.4)',
-      color: 'accent-deep',
-      transform: 'translateY(-1px)'
-    },
-    _disabled: {
-      opacity: 0.35,
-      cursor: 'not-allowed',
-      transform: 'none'
-    },
-    '& svg': {
-      flex: 'none',
-      w: '14px',
-      h: '14px'
-    },
+    right: '14px',
+    zIndex: 5
+  });
+
+  const scrollAreaClass = css({
+    position: 'relative',
+    flex: '1',
+    minH: 0,
+    overflowY: 'auto',
+    p: '8px 22px 42px',
+    overscrollBehavior: 'contain',
+    scrollbarWidth: 'thin',
+    scrollbarColor: 'token(colors.scrollbar) transparent',
     _mobile: {
-      top: '8px',
-      right: '12px',
-      w: '30px',
-      px: 0,
-      '& span': {
-        display: 'none'
-      }
+      p: '8px 16px 40px'
     }
+  });
+
+  const lineListClass = css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1px'
   });
 
   const lineClass = css({
@@ -128,9 +107,6 @@
     color: 'ink',
     opacity: 0.44,
     transition: 'opacity 0.25s ease',
-    '&:first-child': {
-      pr: '112px'
-    },
     '&[data-state="past"]': {
       opacity: 0.32
     },
@@ -141,10 +117,7 @@
       fontSize: '20px',
       lineHeight: 1.78,
       p: '5px 6px',
-      m: '0 -6px',
-      '&:first-child': {
-        pr: '44px'
-      }
+      m: '0 -6px'
     }
   });
 
@@ -195,58 +168,69 @@
       p: '1px 3px'
     }
   });
+
+  const jumpButtonClass = css({
+    position: 'absolute',
+    left: '50%',
+    bottom: '16px',
+    transform: 'translateX(-50%)',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    border: '0',
+    bg: 'ink',
+    color: 'white',
+    rounded: '8px',
+    p: '9px 14px',
+    fontSize: '12.5px',
+    fontWeight: 600,
+    boxShadow: 'jump',
+    zIndex: 5,
+    transition: 'background 0.15s, transform 0.15s',
+    whiteSpace: 'nowrap',
+    _hover: {
+      transform: 'translateX(-50%) translateY(-1px)',
+      bg: '#000'
+    },
+    '& svg': {
+      w: '13px',
+      h: '13px'
+    }
+  });
 </script>
 
 <Card title="Transcripts" ariaLabel="Transcript" fillsHeight>
-  <button
-    type="button"
-    class={downloadButton}
+  <Button
+    size="iconMd"
+    centered
+    fit
+    class={downloadButtonPosition}
     disabled={lesson.lines.length === 0}
     title="Download transcript (.txt)"
     aria-label="Download transcript"
     onclick={downloadTranscript}
   >
     <Download strokeWidth={2} />
-    <!-- <span>Download</span> -->
-  </button>
+  </Button>
 
-  <div
-    bind:this={transcriptScrollEl}
-    class={css({
-      position: 'relative',
-      flex: '1',
-      minH: 0,
-      overflowY: 'auto',
-      p: '8px 22px 18px',
-      overscrollBehavior: 'contain',
-      scrollbarWidth: 'thin',
-      scrollbarColor: 'token(colors.scrollbar) transparent',
-      _mobile: {
-        p: '8px 16px 14px'
-      }
-    })}
-    onscroll={handleScroll}
-  >
-    <div class={css({ display: 'flex', flexDirection: 'column', gap: '1px' })}>
+  <div bind:this={transcriptScrollEl} class={scrollAreaClass} onscroll={handleScroll}>
+    <div class={lineListClass}>
       {#each lesson.lines as line, lineIndex (lineIndex)}
-        {@const start = lesson.tokenStart[lineIndex]}
-        <p bind:this={lineEls[lineIndex]} class={lineClass} data-state={lineState(lineIndex)}>
-          {#each line.w as word, wi (wi)}
-            {@const idx = start + wi}
-            {@const token = lesson.tokens[idx]}
-            {@const label = word.display ?? word.w}
+        <p class={lineClass} data-line={lineIndex} data-state={lineState(lineIndex)}>
+          {#each line.w as token, wi (token.idx)}
+            {@const label = token.display ?? token.w}
             <button
               type="button"
               class={wordClass}
               data-word
               aria-label={`${label} — see meaning`}
-              data-active={activeIdx === idx}
-              data-selected={selectedIdx === idx}
+              data-active={activeIdx === token.idx}
+              data-selected={selectedIdx === token.idx}
               data-saved={savedKeys.has(token.lemma)}
               onclick={(event) => {
                 event.stopPropagation();
-                onSelectWord(idx, event.currentTarget);
-              }}>{label}{word.p ?? ''}</button
+                onSelectWord(token.idx, event.currentTarget);
+              }}>{label}{token.p ?? ''}</button
             >{wi < line.w.length - 1 && separatesWordsWithSpace ? ' ' : ''}
           {/each}
         </p>
@@ -255,38 +239,7 @@
   </div>
 
   {#if showJump}
-    <button
-      type="button"
-      class={css({
-        position: 'absolute',
-        left: '50%',
-        bottom: '16px',
-        transform: 'translateX(-50%)',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
-        border: '0',
-        bg: 'ink',
-        color: 'white',
-        rounded: '8px',
-        p: '9px 14px',
-        fontSize: '12.5px',
-        fontWeight: 600,
-        boxShadow: 'jump',
-        zIndex: 5,
-        transition: 'background 0.15s, transform 0.15s',
-        whiteSpace: 'nowrap',
-        _hover: {
-          transform: 'translateX(-50%) translateY(-1px)',
-          bg: '#000'
-        },
-        '& svg': {
-          w: '13px',
-          h: '13px'
-        }
-      })}
-      onclick={onJump}
-    >
+    <button type="button" class={jumpButtonClass} onclick={onJump}>
       Jump to current word
       <ChevronDown strokeWidth={2.3} />
     </button>

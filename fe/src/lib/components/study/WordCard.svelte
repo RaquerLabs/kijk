@@ -28,9 +28,8 @@
   } = $props();
 
   const displayWord = $derived(token.display ?? token.w);
-  const subtitle = $derived(
-    token.display && token.display !== token.w ? token.w : (entry.ipa ?? '')
-  );
+  const hasDistinctDisplay = $derived(Boolean(token.display && token.display !== token.w));
+  const subtitle = $derived(hasDistinctDisplay ? token.w : (entry.ipa ?? ''));
   const lemma = $derived(entry.l || token.w);
 
   const cardArrow = css({
@@ -67,7 +66,6 @@
     h: '28px',
     border: '0',
     rounded: '8px',
-    // bg: 'rgba(243, 238, 228, 0.8)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -85,6 +83,86 @@
       top: '8px',
       right: '8px'
     }
+  });
+
+  const cardBody = css({
+    position: 'relative',
+    zIndex: 2,
+    bg: 'card-lift',
+    border: '1px solid',
+    borderColor: 'rgba(213, 201, 183, 0.92)',
+    rounded: '8px',
+    boxShadow: 'card',
+    p: '17px 20px 19px',
+    maxH: 'min(72vh, 560px)',
+    overflowY: 'auto',
+    scrollbarWidth: 'thin',
+    scrollbarColor: 'token(colors.scrollbar) transparent',
+    _mobile: {
+      rounded: '8px 8px 0 0',
+      maxH: '74vh',
+      p: '19px 20px calc(19px + env(safe-area-inset-bottom))'
+    }
+  });
+
+  const kickerRow = css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    mb: '8px',
+    pr: '28px'
+  });
+
+  const kickerLabel = css({
+    fontSize: '10.5px',
+    fontWeight: 700,
+    letterSpacing: '0.14em',
+    textTransform: 'uppercase',
+    color: 'muted'
+  });
+
+  const posBadge = css({
+    fontSize: '10px',
+    fontWeight: 700,
+    letterSpacing: '0.06em',
+    textTransform: 'uppercase',
+    color: 'teal',
+    bg: 'teal-soft',
+    p: '4px 7px',
+    rounded: '8px'
+  });
+
+  const headingRow = css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '9px',
+    flexWrap: 'wrap',
+    mb: '14px'
+  });
+
+  const wordHeading = css({
+    fontFamily: 'serif',
+    fontWeight: 500,
+    fontSize: '37px',
+    lineHeight: 1,
+    letterSpacing: '-0.025em',
+    m: 0,
+    _mobile: {
+      fontSize: '34px'
+    }
+  });
+
+  const subtitleText = css({
+    fontSize: '13px',
+    color: 'muted',
+    mt: '7px',
+    whiteSpace: 'nowrap'
+  });
+
+  const actionGroup = css({
+    ml: 'auto',
+    display: 'flex',
+    gap: '6px'
   });
 
   const roundBtn = css({
@@ -121,6 +199,65 @@
     }
   });
 
+  const sentenceBox = css({
+    bg: 'paper',
+    rounded: '8px',
+    p: '12px 14px 13px',
+    mb: '12px'
+  });
+
+  const sentenceKicker = css({
+    m: '0 0 4px',
+    fontSize: '10.5px',
+    fontWeight: 700,
+    letterSpacing: '0.12em',
+    textTransform: 'uppercase',
+    color: 'muted'
+  });
+
+  const glossText = css({
+    m: '0 0 9px',
+    fontSize: '18px',
+    fontWeight: 700,
+    lineHeight: 1.25,
+    color: 'ink',
+    _narrow: {
+      fontSize: '17px'
+    }
+  });
+
+  const sentenceText = css({
+    m: '0 0 4px',
+    fontFamily: 'serif',
+    fontSize: '17.5px',
+    lineHeight: 1.5,
+    color: 'ink',
+    overflowWrap: 'anywhere',
+    '& mark': {
+      bg: 'accent',
+      color: 'white',
+      rounded: '8px',
+      p: '1px 4px',
+      m: '0 1px',
+      fontWeight: 500
+    }
+  });
+
+  const translationText = css({
+    m: 0,
+    fontSize: '12.5px',
+    lineHeight: 1.45,
+    color: 'muted',
+    fontStyle: 'italic'
+  });
+
+  const tagRow = css({
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+    m: '0 0 10px'
+  });
+
   const tag = css({
     fontSize: '11.5px',
     fontWeight: 600,
@@ -134,6 +271,68 @@
     bg: 'teal-soft',
     color: 'teal'
   });
+
+  const noteText = css({
+    m: '0 0 11px',
+    fontSize: '13.5px',
+    lineHeight: 1.55,
+    color: 'ink-2'
+  });
+
+  const alsoRow = css({
+    display: 'flex',
+    gap: '8px',
+    alignItems: 'baseline',
+    m: '0 0 13px',
+    fontSize: '13px',
+    color: 'ink-2',
+    lineHeight: 1.45
+  });
+
+  const alsoLabel = css({
+    flex: 'none',
+    fontSize: '10.5px',
+    fontWeight: 700,
+    letterSpacing: '0.1em',
+    textTransform: 'uppercase',
+    color: 'muted'
+  });
+
+  const saveButton = css({
+    w: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    border: '1px solid',
+    borderColor: 'ink',
+    rounded: '8px',
+    bg: 'ink',
+    color: 'white',
+    fontWeight: 700,
+    fontSize: '14px',
+    p: '12px 14px',
+    transition: 'background 0.15s, transform 0.15s, color 0.15s, border-color 0.15s',
+    _hover: {
+      bg: '#000',
+      transform: 'translateY(-1px)'
+    },
+    '& svg': {
+      w: '15px',
+      h: '15px'
+    },
+    '&[data-saved="true"]': {
+      bg: 'accent-soft',
+      borderColor: 'rgba(228, 87, 46, 0.32)',
+      color: 'accent-deep'
+    },
+    '&[data-saved="true"]:hover': {
+      bg: '#F8DFD1'
+    },
+    '&[data-saved="true"] svg': {
+      fill: 'currentColor'
+    }
+  });
 </script>
 
 <div class={cardArrow} data-above={above} style={`left:${arrowLeft}px`}></div>
@@ -141,102 +340,20 @@
   <X strokeWidth={2.4} />
 </button>
 
-<div
-  class={css({
-    position: 'relative',
-    zIndex: 2,
-    bg: 'card-lift',
-    border: '1px solid',
-    borderColor: 'rgba(213, 201, 183, 0.92)',
-    rounded: '8px',
-    boxShadow: 'card',
-    p: '17px 20px 19px',
-    maxH: 'min(72vh, 560px)',
-    overflowY: 'auto',
-    scrollbarWidth: 'thin',
-    scrollbarColor: 'token(colors.scrollbar) transparent',
-    _mobile: {
-      rounded: '8px 8px 0 0',
-      maxH: '74vh',
-      p: '19px 20px calc(19px + env(safe-area-inset-bottom))'
-    }
-  })}
->
-  <div
-    class={css({
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      mb: '8px',
-      pr: '28px'
-    })}
-  >
-    <span
-      class={css({
-        fontSize: '10.5px',
-        fontWeight: 700,
-        letterSpacing: '0.14em',
-        textTransform: 'uppercase',
-        color: 'muted'
-      })}
-    >
-      Word
-    </span>
+<div class={cardBody}>
+  <div class={kickerRow}>
+    <span class={kickerLabel}>Word</span>
     {#if entry.pos}
-      <span
-        class={css({
-          fontSize: '10px',
-          fontWeight: 700,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
-          color: 'teal',
-          bg: 'teal-soft',
-          p: '4px 7px',
-          rounded: '8px'
-        })}
-      >
-        {entry.pos}
-      </span>
+      <span class={posBadge}>{entry.pos}</span>
     {/if}
   </div>
 
-  <div
-    class={css({
-      display: 'flex',
-      alignItems: 'center',
-      gap: '9px',
-      flexWrap: 'wrap',
-      mb: '14px'
-    })}
-  >
-    <h3
-      class={css({
-        fontFamily: 'serif',
-        fontWeight: 500,
-        fontSize: '37px',
-        lineHeight: 1,
-        letterSpacing: '-0.025em',
-        m: 0,
-        _mobile: {
-          fontSize: '34px'
-        }
-      })}
-    >
-      {displayWord}
-    </h3>
+  <div class={headingRow}>
+    <h3 class={wordHeading}>{displayWord}</h3>
     {#if subtitle}
-      <span
-        class={css({
-          fontSize: '13px',
-          color: 'muted',
-          mt: '7px',
-          whiteSpace: 'nowrap'
-        })}
-      >
-        {subtitle}
-      </span>
+      <span class={subtitleText}>{subtitle}</span>
     {/if}
-    <div class={css({ ml: 'auto', display: 'flex', gap: '6px' })}>
+    <div class={actionGroup}>
       <button
         type="button"
         class={roundBtn}
@@ -259,78 +376,20 @@
     </div>
   </div>
 
-  <div
-    class={css({
-      bg: 'paper',
-      rounded: '8px',
-      p: '12px 14px 13px',
-      mb: '12px'
-    })}
-  >
-    <p
-      class={css({
-        m: '0 0 4px',
-        fontSize: '10.5px',
-        fontWeight: 700,
-        letterSpacing: '0.12em',
-        textTransform: 'uppercase',
-        color: 'muted'
-      })}
-    >
-      In this sentence
-    </p>
-    <p
-      class={css({
-        m: '0 0 9px',
-        fontSize: '18px',
-        fontWeight: 700,
-        lineHeight: 1.25,
-        color: 'ink',
-        _narrow: {
-          fontSize: '17px'
-        }
-      })}
-    >
-      {entry.g}
-    </p>
-    <p
-      class={css({
-        m: '0 0 4px',
-        fontFamily: 'serif',
-        fontSize: '17.5px',
-        lineHeight: 1.5,
-        color: 'ink',
-        overflowWrap: 'anywhere',
-        '& mark': {
-          bg: 'accent',
-          color: 'white',
-          rounded: '8px',
-          p: '1px 4px',
-          m: '0 1px',
-          fontWeight: 500
-        }
-      })}
-    >
+  <div class={sentenceBox}>
+    <p class={sentenceKicker}>In this sentence</p>
+    <p class={glossText}>{entry.g}</p>
+    <p class={sentenceText}>
       {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark
             >{word.display ?? word.w}</mark
           >{word.p ?? ''}{:else}{word.display ?? word.w}{word.p ?? ''}{/if}{/each}
     </p>
     {#if line.tr}
-      <p
-        class={css({
-          m: 0,
-          fontSize: '12.5px',
-          lineHeight: 1.45,
-          color: 'muted',
-          fontStyle: 'italic'
-        })}
-      >
-        {line.tr}
-      </p>
+      <p class={translationText}>{line.tr}</p>
     {/if}
   </div>
 
-  <div class={css({ display: 'flex', flexWrap: 'wrap', gap: '6px', m: '0 0 10px' })}>
+  <div class={tagRow}>
     {#if entry.pos}
       <span class={tag}>{entry.pos}</span>
     {/if}
@@ -338,83 +397,19 @@
   </div>
 
   {#if entry.note}
-    <p
-      class={css({
-        m: '0 0 11px',
-        fontSize: '13.5px',
-        lineHeight: 1.55,
-        color: 'ink-2'
-      })}
-    >
-      {entry.note}
-    </p>
+    <p class={noteText}>{entry.note}</p>
   {/if}
 
   {#if entry.also?.length}
-    <div
-      class={css({
-        display: 'flex',
-        gap: '8px',
-        alignItems: 'baseline',
-        m: '0 0 13px',
-        fontSize: '13px',
-        color: 'ink-2',
-        lineHeight: 1.45
-      })}
-    >
-      <span
-        class={css({
-          flex: 'none',
-          fontSize: '10.5px',
-          fontWeight: 700,
-          letterSpacing: '0.1em',
-          textTransform: 'uppercase',
-          color: 'muted'
-        })}
-      >
-        Also
-      </span>
+    <div class={alsoRow}>
+      <span class={alsoLabel}>Also</span>
       <span>{entry.also.join(' · ')}</span>
     </div>
   {/if}
 
   <button
     type="button"
-    class={css({
-      w: '100%',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '8px',
-      border: '1px solid',
-      borderColor: 'ink',
-      rounded: '8px',
-      bg: 'ink',
-      color: 'white',
-      fontWeight: 700,
-      fontSize: '14px',
-      p: '12px 14px',
-      transition: 'background 0.15s, transform 0.15s, color 0.15s, border-color 0.15s',
-      _hover: {
-        bg: '#000',
-        transform: 'translateY(-1px)'
-      },
-      '& svg': {
-        w: '15px',
-        h: '15px'
-      },
-      '&[data-saved="true"]': {
-        bg: 'accent-soft',
-        borderColor: 'rgba(228, 87, 46, 0.32)',
-        color: 'accent-deep'
-      },
-      '&[data-saved="true"]:hover': {
-        bg: '#F8DFD1'
-      },
-      '&[data-saved="true"] svg': {
-        fill: 'currentColor'
-      }
-    })}
+    class={saveButton}
     data-saved={saved}
     aria-pressed={saved}
     onclick={onToggleSave}
