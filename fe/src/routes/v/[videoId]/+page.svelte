@@ -38,7 +38,7 @@
     playerPause: () => player?.pause(),
     playerSeekTo: (seconds) => player?.seekTo(seconds),
     playerSetRate: (rate) => player?.setRate(rate),
-    playerCurrentTime: () => player?.currentTime() ?? 0
+    playerCurrentTime: () => player?.currentTime() ?? null
   });
 
   const routeVideoId = $derived(page.params.videoId ?? '');

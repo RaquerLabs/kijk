@@ -32,7 +32,7 @@ export interface StudyView {
   playerPause(): void;
   playerSeekTo(seconds: number): void;
   playerSetRate(rate: number): void;
-  playerCurrentTime(): number;
+  playerCurrentTime(): number | null;
 }
 
 export interface StudySession {

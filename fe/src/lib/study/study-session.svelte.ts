@@ -36,6 +36,9 @@ export function createStudySession(view: StudyView): StudySession {
   let currentTime = $state(0);
   let playerReady = false;
   let pendingSeekTime: number | null = null;
+  let pendingResumeTime: number | null = null;
+  let resumeLockTarget: number | null = null;
+  let resumeLockUntil = 0;
   let lastSavedTime = 0;
   let lastTimeSaveAt = 0;
   let playerState: PlayerState = 'unstarted';
@@ -91,6 +94,9 @@ export function createStudySession(view: StudyView): StudySession {
     clearTimeout(snippetTimer);
     playerReady = false;
     pendingSeekTime = null;
+    pendingResumeTime = null;
+    resumeLockTarget = null;
+    resumeLockUntil = 0;
     playerState = 'unstarted';
 
     const generation = ++loadGeneration;
@@ -108,14 +114,15 @@ export function createStudySession(view: StudyView): StudySession {
     void checkCacheAndLoad(videoId, languageCode, generation);
   }
 
-  async function hydrateLesson(nextLesson: Lesson, generation: number): Promise<boolean> {
+  async function fetchHydratedLesson(
+    nextLesson: Lesson,
+    generation: number
+  ): Promise<Record<string, DictionaryEntry> | null> {
     const entries = await fetchLessonDictionary(nextLesson);
-    if (generation !== loadGeneration) return false;
+    if (generation !== loadGeneration) return null;
 
     applyLessonDictionary(nextLesson, entries);
-    lesson = nextLesson;
-    lessonDictionary = entries;
-    return true;
+    return entries;
   }
 
   function handleLoadFailure(error: unknown, generation: number) {
@@ -130,8 +137,8 @@ export function createStudySession(view: StudyView): StudySession {
       if (generation !== loadGeneration) return;
 
       if (cachedLesson) {
-        const isCurrent = await hydrateLesson(cachedLesson, generation);
-        if (isCurrent) beginStudy();
+        const entries = await fetchHydratedLesson(cachedLesson, generation);
+        if (entries) beginStudy(cachedLesson, entries);
         return;
       }
 
@@ -147,11 +154,13 @@ export function createStudySession(view: StudyView): StudySession {
       const result = await fetchLesson(videoId, languageCode);
       if (generation !== loadGeneration) return;
 
-      const isCurrent = await hydrateLesson(result, generation);
-      if (!isCurrent) return;
+      const entries = await fetchHydratedLesson(result, generation);
+      if (!entries) return;
 
+      lesson = result;
+      lessonDictionary = entries;
       loading = true;
-      if (enterRequested) beginStudy();
+      if (enterRequested) beginStudy(result, entries);
     } catch (error) {
       handleLoadFailure(error, generation);
     }
@@ -171,10 +180,30 @@ export function createStudySession(view: StudyView): StudySession {
     beginStudy();
   }
 
+  function readPlayerTime(): number | null {
+    const reported = view.playerCurrentTime();
+    if (reported === null || !Number.isFinite(reported)) return null;
+
+    if (resumeLockTarget !== null) {
+      const reachedResumeTarget = Math.abs(reported - resumeLockTarget) <= 1.5;
+      const lockExpired = performance.now() > resumeLockUntil;
+      if (reachedResumeTarget || lockExpired) {
+        resumeLockTarget = null;
+        resumeLockUntil = 0;
+      } else {
+        // Ignore transient pre-seek 0s readings while YouTube finishes seeking to the saved timestamp.
+        return null;
+      }
+    }
+
+    return reported;
+  }
+
   function liveCurrentTime() {
     const canTrustPlayerTime =
       playerReady && (playerState === 'playing' || playerState === 'paused');
-    return canTrustPlayerTime ? view.playerCurrentTime() : currentTime;
+    if (!canTrustPlayerTime) return currentTime;
+    return readPlayerTime() ?? currentTime;
   }
 
   function persistState(timeOverride?: number) {
@@ -217,8 +246,11 @@ export function createStudySession(view: StudyView): StudySession {
     return fetchDictionaryEntries(currentLesson.languageCode, uniqueWords);
   }
 
-  function beginStudy() {
-    const stored = loadStudyState(activeVideoId, activeLanguageCode, lesson?.duration ?? 0);
+  function beginStudy(
+    readyLesson: Lesson | null = lesson,
+    readyDictionary: Record<string, DictionaryEntry> = lessonDictionary
+  ) {
+    const stored = loadStudyState(activeVideoId, activeLanguageCode, readyLesson?.duration ?? 0);
 
     enterRequested = false;
     closeCard();
@@ -227,6 +259,9 @@ export function createStudySession(view: StudyView): StudySession {
     savedWords.splice(0, savedWords.length, ...stored.savedWords);
     playerReady = false;
     pendingSeekTime = null;
+    pendingResumeTime = stored.currentTime > 0 ? stored.currentTime : null;
+    resumeLockTarget = null;
+    resumeLockUntil = 0;
     playerState = 'unstarted';
     arrowSeeker.reset();
     if (initialScrollRafId !== undefined) cancelAnimationFrame(initialScrollRafId);
@@ -247,6 +282,9 @@ export function createStudySession(view: StudyView): StudySession {
     showJump = false;
     toastMsg = '';
     loadError = null;
+    // Set lesson/dictionary together with initialTime so Player mounts with the restored timestamp.
+    lesson = readyLesson;
+    lessonDictionary = readyDictionary;
     loading = false;
 
     updateAt(stored.currentTime);
@@ -292,8 +330,11 @@ export function createStudySession(view: StudyView): StudySession {
     const isActivePlayback = playerState === 'playing' || playerState === 'paused';
     const shouldPollPlayer = !loading && lesson !== null && playerReady && isActivePlayback;
     if (shouldPollPlayer) {
-      updateAt(view.playerCurrentTime());
-      maybePersistTime();
+      const reported = readPlayerTime();
+      if (reported !== null) {
+        updateAt(reported);
+        maybePersistTime();
+      }
     }
     rafId = requestAnimationFrame(tick);
   }
@@ -306,7 +347,11 @@ export function createStudySession(view: StudyView): StudySession {
 
   function seekTo(time: number) {
     const target = clampToDuration(time);
+    const isUnstartedOrCued = playerState === 'unstarted' || playerState === 'cued';
 
+    pendingResumeTime = isUnstartedOrCued && target > 0 ? target : null;
+    resumeLockTarget = null;
+    resumeLockUntil = 0;
     currentTime = target;
     updateAt(target);
     if (playerReady) {
@@ -333,7 +378,13 @@ export function createStudySession(view: StudyView): StudySession {
     if (pendingSeekTime !== null) {
       const target = pendingSeekTime;
       pendingSeekTime = null;
+      pendingResumeTime = null;
       view.playerSeekTo(target);
+      return;
+    }
+
+    if (pendingResumeTime !== null) {
+      view.playerSeekTo(pendingResumeTime);
     }
   }
 
@@ -341,6 +392,18 @@ export function createStudySession(view: StudyView): StudySession {
     playerState = state;
 
     if (state === 'playing') {
+      if (pendingResumeTime !== null) {
+        const resumeTarget = pendingResumeTime;
+        pendingResumeTime = null;
+        const reported = view.playerCurrentTime();
+        const driftedFromResume = reported === null || Math.abs(reported - resumeTarget) > 1.5;
+        if (driftedFromResume) {
+          resumeLockTarget = resumeTarget;
+          resumeLockUntil = performance.now() + 1500;
+          view.playerSeekTo(resumeTarget);
+        }
+      }
+
       if (suppressCardCloseOnPlay) {
         suppressCardCloseOnPlay = false;
       } else {
@@ -350,12 +413,18 @@ export function createStudySession(view: StudyView): StudySession {
     }
 
     if (state === 'paused') {
-      if (playerReady) updateAt(view.playerCurrentTime());
+      if (playerReady) {
+        const reported = readPlayerTime();
+        if (reported !== null) updateAt(reported);
+      }
       persistState(currentTime);
       return;
     }
 
     if (state === 'ended') {
+      pendingResumeTime = null;
+      resumeLockTarget = null;
+      resumeLockUntil = 0;
       closeCard();
       persistState(0);
       toast('End of video');
@@ -650,6 +719,9 @@ export function createStudySession(view: StudyView): StudySession {
     activeLanguageCode = '';
     playerReady = false;
     pendingSeekTime = null;
+    pendingResumeTime = null;
+    resumeLockTarget = null;
+    resumeLockUntil = 0;
     if (rafId !== undefined) cancelAnimationFrame(rafId);
     rafId = undefined;
     if (initialScrollRafId !== undefined) cancelAnimationFrame(initialScrollRafId);

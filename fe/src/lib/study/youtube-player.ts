@@ -56,7 +56,7 @@ export interface YouTubePlayerController {
   pause(): void;
   seekTo(seconds: number): void;
   setRate(rate: number): void;
-  currentTime(): number;
+  currentTime(): number | null;
   destroy(): void;
 }
 
@@ -205,7 +205,7 @@ export async function createYouTubePlayer({
       readyPlayer?.setPlaybackRate(rate);
     },
     currentTime() {
-      return readyPlayer?.getCurrentTime() ?? 0;
+      return readyPlayer ? readyPlayer.getCurrentTime() : null;
     },
     destroy() {
       readyPlayer?.destroy();

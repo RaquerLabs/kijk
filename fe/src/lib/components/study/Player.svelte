@@ -70,8 +70,8 @@
     player?.setRate(rate);
   }
 
-  export function currentTime() {
-    return player?.currentTime() ?? 0;
+  export function currentTime(): number | null {
+    return player ? player.currentTime() : null;
   }
 
   const ytLink = css({
