@@ -1,5 +1,6 @@
 export interface LessonWord {
   w: string;
+  display?: string;
   s: number;
   e: number;
   p?: string;

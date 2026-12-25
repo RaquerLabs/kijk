@@ -35,7 +35,8 @@ func createTestPocketBaseDB(t *testing.T) *dbx.DB {
 			('nl', 'fietsen', 'to cycle', 'verb', '/ˈfitsə(n)/', '', '', ''),
 			('en', 'run', 'to move fast on foot', 'verb', '/rʌn/', '', '', '["to operate"]'),
 			('en', 'book', 'a set of printed pages', 'noun', '/bʊk/', '', '', ''),
-			('zh', '学习', 'to learn; to study', '', 'xué xí', '', 'Traditional: 學習', '["to emulate"]');
+			('zh', '学习', 'to learn; to study', '', 'xué xí', '', 'Traditional: 學習', '["to emulate"]'),
+			('zh', '中文', 'Chinese language', 'proper noun', 'Zhōng wén', '', '', '');
 	`).Execute()
 	if err != nil {
 		t.Fatalf("seed dictionary_entries: %v", err)
@@ -72,14 +73,17 @@ func TestLookupDictionaryBatch(t *testing.T) {
 		t.Fatalf("expected books -> book fallback, got %+v", en["books"])
 	}
 
-	zh, err := lookupDictionaryBatch(ctx, db, "zh", []string{"学习。", "你好"})
+	zh, err := lookupDictionaryBatch(ctx, db, "zh", []string{"学习。", "学习中文", "你好"})
 	if err != nil {
 		t.Fatalf("zh lookup: %v", err)
 	}
 	if zh["学习"].G != "to learn; to study" || zh["学习"].IPA != "xué xí" {
 		t.Fatalf("unexpected zh 学习 entry: %+v", zh["学习"])
 	}
-	if _, ok := zh["你好"]; ok {
-		t.Fatalf("did not expect 你好 in test fixture")
+	if zh["学习中文"].IPA != "xué xí Zhōng wén" {
+		t.Fatalf("expected composed pinyin for 学习中文, got %+v", zh["学习中文"])
+	}
+	if zh["你好"].G != "" {
+		t.Fatalf("did not expect gloss for unknown 你好, got %+v", zh["你好"])
 	}
 }

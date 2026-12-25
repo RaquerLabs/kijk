@@ -27,6 +27,10 @@
     onReplayClip: () => void;
   } = $props();
 
+  const displayWord = $derived(token.display ?? token.w);
+  const subtitle = $derived(
+    token.display && token.display !== token.w ? token.w : (entry.ipa ?? '')
+  );
   const lemma = $derived(entry.l || token.w);
 
   const cardArrow = css({
@@ -218,9 +222,9 @@
         }
       })}
     >
-      {token.w}
+      {displayWord}
     </h3>
-    {#if entry.ipa}
+    {#if subtitle}
       <span
         class={css({
           fontSize: '13px',
@@ -229,7 +233,7 @@
           whiteSpace: 'nowrap'
         })}
       >
-        {entry.ipa}
+        {subtitle}
       </span>
     {/if}
     <div class={css({ ml: 'auto', display: 'flex', gap: '6px' })}>
@@ -307,8 +311,9 @@
         }
       })}
     >
-      {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark>{word.w}</mark
-          >{word.p ?? ''}{:else}{word.w}{word.p ?? ''}{/if}{/each}
+      {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark
+            >{word.display ?? word.w}</mark
+          >{word.p ?? ''}{:else}{word.display ?? word.w}{word.p ?? ''}{/if}{/each}
     </p>
     {#if line.tr}
       <p

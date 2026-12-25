@@ -1,5 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
 import {
+  applyLessonDictionary,
   dictForWord,
   fetchCachedLesson,
   fetchDictionaryEntries,
@@ -108,7 +109,12 @@ export function createStudySession(view: StudyView): StudySession {
       if (generation !== loadGeneration) return;
 
       if (cachedLesson) {
+        const entries = await fetchLessonDictionary(cachedLesson);
+        if (generation !== loadGeneration) return;
+
+        applyLessonDictionary(cachedLesson, entries);
         lesson = cachedLesson;
+        lessonDictionary = entries;
         beginStudy();
         return;
       }
@@ -127,7 +133,12 @@ export function createStudySession(view: StudyView): StudySession {
       const result = await fetchLesson(videoId, languageCode);
       if (generation !== loadGeneration) return;
 
+      const entries = await fetchLessonDictionary(result);
+      if (generation !== loadGeneration) return;
+
+      applyLessonDictionary(result, entries);
       lesson = result;
+      lessonDictionary = entries;
       loading = true;
       if (enterRequested) beginStudy();
     } catch (error) {
@@ -182,7 +193,9 @@ export function createStudySession(view: StudyView): StudySession {
     persistState(currentTime);
   }
 
-  async function loadOfflineDictionary(currentLesson: Lesson, generation: number) {
+  async function fetchLessonDictionary(
+    currentLesson: Lesson
+  ): Promise<Record<string, DictionaryEntry>> {
     const uniqueWords: string[] = [];
     const seen: Record<string, true> = Object.create(null);
     for (const token of currentLesson.tokens) {
@@ -192,13 +205,7 @@ export function createStudySession(view: StudyView): StudySession {
       uniqueWords.push(normalized);
     }
 
-    const entries = await fetchDictionaryEntries(currentLesson.languageCode, uniqueWords);
-    if (generation !== loadGeneration) return;
-
-    lessonDictionary = entries;
-    for (const token of currentLesson.tokens) {
-      token.lemma = lemmaKey(token.w, currentLesson.languageCode, entries);
-    }
+    return fetchDictionaryEntries(currentLesson.languageCode, uniqueWords);
   }
 
   function beginStudy() {
@@ -207,7 +214,6 @@ export function createStudySession(view: StudyView): StudySession {
     enterRequested = false;
     closeCard();
     wordsModalOpen = false;
-    lessonDictionary = {};
     stops = stored.stops;
     savedWords.splice(0, savedWords.length, ...stored.savedWords);
     playerReady = false;
@@ -247,7 +253,6 @@ export function createStudySession(view: StudyView): StudySession {
       });
     }
     if (rafId === undefined) rafId = requestAnimationFrame(tick);
-    if (lesson) void loadOfflineDictionary(lesson, loadGeneration);
   }
 
   function updateAt(time: number) {
@@ -639,16 +644,17 @@ export function createStudySession(view: StudyView): StudySession {
     token.lemma = key;
     const existingIndex = savedWords.findIndex((item) => item.key === key);
 
+    const displayWord = token.display ?? token.w;
     if (existingIndex >= 0) {
       savedWords.splice(existingIndex, 1);
       persistState();
-      toast(`Removed “${token.w}”`);
+      toast(`Removed “${displayWord}”`);
       return;
     }
 
-    savedWords.push({ key, word: token.w, gloss: entry.g });
+    savedWords.push({ key, word: displayWord, gloss: entry.g });
     persistState();
-    toast(`Saved “${token.w}” to your words`);
+    toast(`Saved “${displayWord}” to your words`);
   }
 
   function removeSaved(key: string) {

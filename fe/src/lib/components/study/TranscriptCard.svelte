@@ -40,7 +40,10 @@
     scroller.scrollToLine(line, smooth);
   }
 
-  const separatesWordsWithSpace = $derived(lesson.languageCode !== 'zh');
+  const separatesWordsWithSpace = $derived(
+    lesson.languageCode !== 'zh' ||
+      lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)))
+  );
 
   function lineState(lineIndex: number): 'past' | 'current' | undefined {
     if (lineIndex < currentLine) return 'past';
@@ -231,18 +234,19 @@
           {#each line.w as word, wi (wi)}
             {@const idx = start + wi}
             {@const token = lesson.tokens[idx]}
+            {@const label = word.display ?? word.w}
             <button
               type="button"
               class={wordClass}
               data-word
-              aria-label={`${word.w} — see meaning`}
+              aria-label={`${label} — see meaning`}
               data-active={activeIdx === idx}
               data-selected={selectedIdx === idx}
               data-saved={savedKeys.has(token.lemma)}
               onclick={(event) => {
                 event.stopPropagation();
                 onSelectWord(idx, event.currentTarget);
-              }}>{word.w}{word.p ?? ''}</button
+              }}>{label}{word.p ?? ''}</button
             >{wi < line.w.length - 1 && separatesWordsWithSpace ? ' ' : ''}
           {/each}
         </p>

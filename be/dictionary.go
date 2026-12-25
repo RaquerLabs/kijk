@@ -268,11 +268,92 @@ func lookupDictionaryBatch(ctx context.Context, db dbx.Builder, langCode string,
 		}
 	}
 
-	if err := resolveMorphologicalFallbacks(ctx, db, langCode, missed, found); err != nil {
-		return nil, err
+	if langCode == "zh" {
+		if err := resolveChineseFallbacks(ctx, db, missed, found); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := resolveMorphologicalFallbacks(ctx, db, langCode, missed, found); err != nil {
+			return nil, err
+		}
 	}
 
 	return found, nil
+}
+
+func resolveChineseFallbacks(
+	ctx context.Context,
+	db dbx.Builder,
+	missed []string,
+	found map[string]dictionaryEntry,
+) error {
+	if len(missed) == 0 {
+		return nil
+	}
+
+	const maxSubstrRunes = 4
+	partSet := make(map[string]struct{})
+	var allParts []string
+
+	for _, word := range missed {
+		runes := []rune(word)
+		for i := range runes {
+			limit := min(len(runes), i+maxSubstrRunes)
+			for j := i + 1; j <= limit; j++ {
+				part := string(runes[i:j])
+				if _, seen := partSet[part]; seen {
+					continue
+				}
+				partSet[part] = struct{}{}
+				allParts = append(allParts, part)
+			}
+		}
+	}
+
+	partEntries, err := queryDictionaryExact(ctx, db, "zh", allParts)
+	if err != nil {
+		return err
+	}
+
+	// Greedily combine longest matching CC-CEDICT chunks so compound tokens still get accurate Pinyin.
+	for _, word := range missed {
+		runes := []rune(word)
+		var pinyins []string
+		var glosses []string
+
+		for i := 0; i < len(runes); {
+			matched := false
+			limit := min(len(runes), i+maxSubstrRunes)
+			for j := limit; j > i; j-- {
+				part := string(runes[i:j])
+				entry, ok := partEntries[part]
+				if !ok || entry.IPA == "" {
+					continue
+				}
+				pinyins = append(pinyins, entry.IPA)
+				if entry.G != "" {
+					glosses = append(glosses, entry.G)
+				}
+				i = j
+				matched = true
+				break
+			}
+			if !matched {
+				pinyins = append(pinyins, string(runes[i]))
+				i++
+			}
+		}
+
+		if len(pinyins) == 0 {
+			continue
+		}
+		found[word] = dictionaryEntry{
+			G:   strings.Join(glosses, " · "),
+			IPA: strings.Join(pinyins, " "),
+		}
+	}
+
+	return nil
 }
 
 func resolveMorphologicalFallbacks(

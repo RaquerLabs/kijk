@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildLesson, formatTranscriptText, transcriptFilename } from './transcript';
+import {
+  applyLessonDictionary,
+  buildLesson,
+  formatTranscriptText,
+  transcriptFilename
+} from './transcript';
 
 describe('transcript download helpers', () => {
   it('formats lesson lines with punctuation and trailing newline', () => {
@@ -76,5 +81,20 @@ describe('transcript download helpers', () => {
 
     expect(lesson.tokens.length).toBeGreaterThan(3);
     expect(formatTranscriptText(lesson)).toBe('大家好，今天我们学习中文。\n');
+
+    applyLessonDictionary(lesson, {
+      大家: { g: 'everyone', pos: '', ipa: 'dà jiā' },
+      好: { g: 'good', pos: '', ipa: 'hǎo' },
+      大家好: { g: 'hello everyone', pos: '', ipa: 'dà jiā hǎo' },
+      今天: { g: 'today', pos: '', ipa: 'jīn tiān' },
+      我们: { g: 'we', pos: '', ipa: 'wǒ men' },
+      学习: { g: 'to learn', pos: '', ipa: 'xué xí' },
+      中文: { g: 'Chinese', pos: '', ipa: 'Zhōng wén' }
+    });
+
+    expect(lesson.tokens.every((token) => Boolean(token.display))).toBe(true);
+    expect(formatTranscriptText(lesson)).toContain('jīn tiān');
+    expect(formatTranscriptText(lesson)).toContain('xué xí');
+    expect(formatTranscriptText(lesson)).toContain('Zhōng wén。');
   });
 });

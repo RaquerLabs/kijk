@@ -4,8 +4,9 @@ import {
   MAX_WORDS_PER_SENTENCE,
   MIN_WORD_DURATION_SECONDS
 } from './constants';
-import { lemmaKey } from './dictionary';
+import { dictForWord, lemmaKey } from './dictionary';
 import type {
+  DictionaryEntry,
   Json3Captions,
   Json3Segment,
   Lesson,
@@ -280,14 +281,36 @@ function roundToMillis(seconds: number): number {
   return Math.round(seconds * 1000) / 1000;
 }
 
+export function applyLessonDictionary(
+  lesson: Lesson,
+  entries: Readonly<Record<string, DictionaryEntry>>
+): void {
+  const showPinyin = lesson.languageCode === 'zh';
+
+  for (const token of lesson.tokens) {
+    token.lemma = lemmaKey(token.w, lesson.languageCode, entries);
+    if (!showPinyin) continue;
+
+    const pinyin = dictForWord(token.w, lesson.languageCode, entries).ipa?.trim();
+    if (!pinyin) continue;
+
+    token.display = pinyin;
+    const lineWord = lesson.lines[token.line]?.w[token.li];
+    if (lineWord) lineWord.display = pinyin;
+  }
+}
+
 export function formatTranscriptText(
   lesson: Pick<Lesson, 'lines'> & { languageCode?: string }
 ): string {
   if (lesson.lines.length === 0) return '';
-  const separator = lesson.languageCode === 'zh' ? '' : ' ';
+  const hasDisplayText = lesson.lines.some((line) => line.w.some((word) => Boolean(word.display)));
+  const separator = lesson.languageCode === 'zh' && !hasDisplayText ? '' : ' ';
   return (
     lesson.lines
-      .map((line) => line.w.map((word) => `${word.w}${word.p ?? ''}`).join(separator))
+      .map((line) =>
+        line.w.map((word) => `${word.display ?? word.w}${word.p ?? ''}`).join(separator)
+      )
       .join('\n') + '\n'
   );
 }
