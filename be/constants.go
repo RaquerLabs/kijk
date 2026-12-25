@@ -14,11 +14,14 @@ const (
 
 	cachedLessonCollection = "cached_lessons"
 	cachedLessonIndexSQL   = "CREATE UNIQUE INDEX `idx_cached_lessons_video_language` ON `cached_lessons` (`videoId`, `languageCode`)"
+	maxCaptionBytes        = 20 << 20
 
-	dictionaryCollection    = "dictionary_entries"
-	dictionaryIndexSQL      = "CREATE UNIQUE INDEX `idx_dictionary_entries_lang_word` ON `dictionary_entries` (`lang`, `word`)"
-	maxDictionaryBatchWords = 2500
-	dictionaryQueryChunk    = 400
+	dictionaryCollection      = "dictionary_entries"
+	dictionaryIndexSQL        = "CREATE UNIQUE INDEX `idx_dictionary_entries_lang_word` ON `dictionary_entries` (`lang`, `word`)"
+	maxDictionaryBatchWords   = 2500
+	dictionaryQueryChunk      = 400
+	maxDictionaryRequestBytes = 1 << 20
+	maxChineseSubstrRunes     = 4
 )
 
 var (

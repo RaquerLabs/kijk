@@ -1,10 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
-	"sort"
 	"time"
 
 	"github.com/pocketbase/dbx"
@@ -12,6 +12,17 @@ import (
 	m "github.com/pocketbase/pocketbase/migrations"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
+
+type cachedVideoRow struct {
+	VideoID       string         `db:"videoId"`
+	LanguageCode  string         `db:"languageCode"`
+	Language      string         `db:"language"`
+	Title         string         `db:"title"`
+	Channel       string         `db:"channel"`
+	Duration      float64        `db:"duration"`
+	CaptionSource string         `db:"captionSource"`
+	LastAccessed  types.DateTime `db:"lastAccessedAt"`
+}
 
 func init() {
 	m.Register(func(app core.App) error {
@@ -28,7 +39,7 @@ func init() {
 			&core.TextField{Name: "channel", Max: 500},
 			&core.NumberField{Name: "duration"},
 			&core.TextField{Name: "captionSource", Max: 64},
-			&core.JSONField{Name: "captions", Required: true, MaxSize: 20 << 20},
+			&core.JSONField{Name: "captions", Required: true, MaxSize: maxCaptionBytes},
 			&core.DateField{Name: "lastAccessedAt", Required: true},
 		)
 		collection.Indexes = []string{cachedLessonIndexSQL}
@@ -78,12 +89,20 @@ func touchCachedLesson(app core.App, record *core.Record) (*core.Record, error) 
 }
 
 func saveCachedLesson(app core.App, lesson lessonResponse) error {
-	collection, err := app.FindCollectionByNameOrId(cachedLessonCollection)
+	existing, err := findCachedLesson(app, lesson.VideoID, lesson.LanguageCode)
 	if err != nil {
 		return err
 	}
 
-	record := core.NewRecord(collection)
+	record := existing
+	if record == nil {
+		collection, err := app.FindCollectionByNameOrId(cachedLessonCollection)
+		if err != nil {
+			return err
+		}
+		record = core.NewRecord(collection)
+	}
+
 	record.Set("videoId", lesson.VideoID)
 	record.Set("languageCode", lesson.LanguageCode)
 	record.Set("language", lesson.Language)
@@ -97,29 +116,47 @@ func saveCachedLesson(app core.App, lesson lessonResponse) error {
 	return app.Save(record)
 }
 
+func queryCachedVideoSummaries(ctx context.Context, db dbx.Builder) ([]cachedVideoSummary, error) {
+	// Project only summary columns so listing cached videos never loads multi-MB caption blobs.
+	var rows []cachedVideoRow
+	err := db.Select(
+		"videoId",
+		"languageCode",
+		"language",
+		"title",
+		"channel",
+		"duration",
+		"captionSource",
+		"lastAccessedAt",
+	).
+		From(cachedLessonCollection).
+		OrderBy("lastAccessedAt DESC").
+		WithContext(ctx).
+		All(&rows)
+	if err != nil {
+		return nil, err
+	}
+
+	videos := make([]cachedVideoSummary, 0, len(rows))
+	for _, row := range rows {
+		videos = append(videos, cachedVideoSummary{
+			VideoID:       row.VideoID,
+			LanguageCode:  row.LanguageCode,
+			Language:      row.Language,
+			Title:         row.Title,
+			Channel:       row.Channel,
+			Duration:      row.Duration,
+			CaptionSource: row.CaptionSource,
+			LastAccessed:  row.LastAccessed.Time().UTC().Format(time.RFC3339),
+		})
+	}
+	return videos, nil
+}
+
 func handleCachedVideosRequest(e *core.RequestEvent) error {
-	records, err := e.App.FindAllRecords(cachedLessonCollection)
+	videos, err := queryCachedVideoSummaries(e.Request.Context(), e.App.DB())
 	if err != nil {
 		return writeAPIError(e, http.StatusInternalServerError, "Could not read the cached videos.")
 	}
-
-	sort.Slice(records, func(i, j int) bool {
-		return records[i].GetDateTime("lastAccessedAt").After(records[j].GetDateTime("lastAccessedAt"))
-	})
-
-	videos := make([]cachedVideoSummary, 0, len(records))
-	for _, record := range records {
-		videos = append(videos, cachedVideoSummary{
-			VideoID:       record.GetString("videoId"),
-			LanguageCode:  record.GetString("languageCode"),
-			Language:      record.GetString("language"),
-			Title:         record.GetString("title"),
-			Channel:       record.GetString("channel"),
-			Duration:      record.GetFloat("duration"),
-			CaptionSource: record.GetString("captionSource"),
-			LastAccessed:  record.GetDateTime("lastAccessedAt").Time().UTC().Format(time.RFC3339),
-		})
-	}
-
 	return e.JSON(http.StatusOK, map[string]any{"videos": videos})
 }

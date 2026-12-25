@@ -62,30 +62,13 @@ func handleLessonRequest(e *core.RequestEvent) error {
 
 	choices := captionChoices(info, language)
 	if len(choices) == 0 {
-		message := fmt.Sprintf("This video has no %s captions or auto-generated %s captions.", language.Name, language.Name)
-		if available := availableCaptionLanguages(info); len(available) > 0 {
-			message = fmt.Sprintf("%s Available captions: %s.", message, strings.Join(available, ", "))
-		}
-		return writeAPIError(e, http.StatusUnprocessableEntity, message)
+		return writeAPIError(e, http.StatusUnprocessableEntity, missingCaptionsMessage(info, language))
 	}
 
-	var captions json.RawMessage
-	var captionSource string
-	var downloadErr error
-	for _, choice := range choices {
-		body, err := downloadCaptionJSON(ctx, videoID, choice)
-		if err == nil {
-			captions = body
-			captionSource = choice.Source
-			downloadErr = nil
-			break
-		}
-		downloadErr = err
-	}
-
-	if downloadErr != nil {
-		e.App.Logger().Warn("caption download failed", "videoId", videoID, "language", language.Code, "error", downloadErr)
-		if errors.Is(downloadErr, errYouTubeRateLimit) {
+	captions, captionSource, err := downloadFirstAvailableCaption(ctx, videoID, choices)
+	if err != nil {
+		e.App.Logger().Warn("caption download failed", "videoId", videoID, "language", language.Code, "error", err)
+		if errors.Is(err, errYouTubeRateLimit) {
 			return writeAPIError(e, http.StatusTooManyRequests, "YouTube rate-limited transcript downloads. Please try again in a moment.")
 		}
 		return writeAPIError(e, http.StatusBadGateway, "Could not download the transcript from YouTube.")
@@ -112,6 +95,31 @@ func handleLessonRequest(e *core.RequestEvent) error {
 	}
 
 	return e.JSON(http.StatusOK, response)
+}
+
+func missingCaptionsMessage(info ytVideoInfo, language lessonLanguage) string {
+	message := fmt.Sprintf("This video has no %s captions or auto-generated %s captions.", language.Name, language.Name)
+	available := availableCaptionLanguages(info)
+	if len(available) == 0 {
+		return message
+	}
+	return fmt.Sprintf("%s Available captions: %s.", message, strings.Join(available, ", "))
+}
+
+func downloadFirstAvailableCaption(
+	ctx context.Context,
+	videoID string,
+	choices []captionChoice,
+) (json.RawMessage, string, error) {
+	var lastErr error
+	for _, choice := range choices {
+		body, err := downloadCaptionJSON(ctx, videoID, choice)
+		if err == nil {
+			return body, choice.Source, nil
+		}
+		lastErr = err
+	}
+	return nil, "", lastErr
 }
 
 func fetchYouTubeInfo(ctx context.Context, videoID string) (ytVideoInfo, error) {
@@ -198,7 +206,7 @@ func availableCaptionLanguages(info ytVideoInfo) []string {
 			if _, ok := firstUsableJSON3URL(formats, skipAutoTranslated); !ok {
 				continue
 			}
-			base := strings.SplitN(strings.ToLower(tag), "-", 2)[0]
+			base := baseLanguageCode(tag)
 			if lang, ok := supportedLanguages[base]; ok {
 				seen[lang.Name] = struct{}{}
 			}
@@ -235,9 +243,12 @@ func languageTrackKeys(tracks map[string][]ytCaptionFormat, language lessonLangu
 	return keys
 }
 
+func baseLanguageCode(tag string) string {
+	return strings.SplitN(strings.ToLower(tag), "-", 2)[0]
+}
+
 func isLanguageTag(tag string, languageCode string) bool {
-	base := strings.SplitN(strings.ToLower(tag), "-", 2)[0]
-	return base == languageCode
+	return baseLanguageCode(tag) == languageCode
 }
 
 func languageTrackRank(tag string, language lessonLanguage) int {
@@ -295,7 +306,7 @@ func downloadCaptionURL(ctx context.Context, captionURL string) (json.RawMessage
 		return nil, fmt.Errorf("caption URL returned HTTP %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxCaptionBytes))
 	if err != nil {
 		return nil, err
 	}

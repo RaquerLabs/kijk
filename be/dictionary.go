@@ -281,6 +281,63 @@ func lookupDictionaryBatch(ctx context.Context, db dbx.Builder, langCode string,
 	return found, nil
 }
 
+func collectChineseSubstrings(words []string) []string {
+	seen := make(map[string]struct{})
+	var parts []string
+
+	for _, word := range words {
+		runes := []rune(word)
+		for i := range runes {
+			limit := min(len(runes), i+maxChineseSubstrRunes)
+			for j := i + 1; j <= limit; j++ {
+				part := string(runes[i:j])
+				if _, exists := seen[part]; exists {
+					continue
+				}
+				seen[part] = struct{}{}
+				parts = append(parts, part)
+			}
+		}
+	}
+	return parts
+}
+
+func composeChineseEntry(word string, partEntries map[string]dictionaryEntry) (dictionaryEntry, bool) {
+	runes := []rune(word)
+	var pinyins []string
+	var glosses []string
+
+	for i := 0; i < len(runes); {
+		matched := false
+		limit := min(len(runes), i+maxChineseSubstrRunes)
+		for j := limit; j > i; j-- {
+			entry, ok := partEntries[string(runes[i:j])]
+			if !ok || entry.IPA == "" {
+				continue
+			}
+			pinyins = append(pinyins, entry.IPA)
+			if entry.G != "" {
+				glosses = append(glosses, entry.G)
+			}
+			i = j
+			matched = true
+			break
+		}
+		if !matched {
+			pinyins = append(pinyins, string(runes[i]))
+			i++
+		}
+	}
+
+	if len(pinyins) == 0 {
+		return dictionaryEntry{}, false
+	}
+	return dictionaryEntry{
+		G:   strings.Join(glosses, " · "),
+		IPA: strings.Join(pinyins, " "),
+	}, true
+}
+
 func resolveChineseFallbacks(
 	ctx context.Context,
 	db dbx.Builder,
@@ -291,68 +348,17 @@ func resolveChineseFallbacks(
 		return nil
 	}
 
-	const maxSubstrRunes = 4
-	partSet := make(map[string]struct{})
-	var allParts []string
-
-	for _, word := range missed {
-		runes := []rune(word)
-		for i := range runes {
-			limit := min(len(runes), i+maxSubstrRunes)
-			for j := i + 1; j <= limit; j++ {
-				part := string(runes[i:j])
-				if _, seen := partSet[part]; seen {
-					continue
-				}
-				partSet[part] = struct{}{}
-				allParts = append(allParts, part)
-			}
-		}
-	}
-
-	partEntries, err := queryDictionaryExact(ctx, db, "zh", allParts)
+	partEntries, err := queryDictionaryExact(ctx, db, "zh", collectChineseSubstrings(missed))
 	if err != nil {
 		return err
 	}
 
 	// Greedily combine longest matching CC-CEDICT chunks so compound tokens still get accurate Pinyin.
 	for _, word := range missed {
-		runes := []rune(word)
-		var pinyins []string
-		var glosses []string
-
-		for i := 0; i < len(runes); {
-			matched := false
-			limit := min(len(runes), i+maxSubstrRunes)
-			for j := limit; j > i; j-- {
-				part := string(runes[i:j])
-				entry, ok := partEntries[part]
-				if !ok || entry.IPA == "" {
-					continue
-				}
-				pinyins = append(pinyins, entry.IPA)
-				if entry.G != "" {
-					glosses = append(glosses, entry.G)
-				}
-				i = j
-				matched = true
-				break
-			}
-			if !matched {
-				pinyins = append(pinyins, string(runes[i]))
-				i++
-			}
-		}
-
-		if len(pinyins) == 0 {
-			continue
-		}
-		found[word] = dictionaryEntry{
-			G:   strings.Join(glosses, " · "),
-			IPA: strings.Join(pinyins, " "),
+		if entry, ok := composeChineseEntry(word, partEntries); ok {
+			found[word] = entry
 		}
 	}
-
 	return nil
 }
 
@@ -418,7 +424,8 @@ func handleDictionaryBatchRequest(e *core.RequestEvent) error {
 	}
 
 	var body dictionaryLookupRequest
-	if err := json.NewDecoder(http.MaxBytesReader(e.Response, e.Request.Body, 1<<20)).Decode(&body); err != nil {
+	limitedBody := http.MaxBytesReader(e.Response, e.Request.Body, maxDictionaryRequestBytes)
+	if err := json.NewDecoder(limitedBody).Decode(&body); err != nil {
 		return writeAPIError(e, http.StatusBadRequest, "Invalid lookup payload.")
 	}
 
