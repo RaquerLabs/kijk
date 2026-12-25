@@ -1,6 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import {
   applyLessonDictionary,
+  buildLessonVocabulary,
   dictForWord,
   fetchCachedLesson,
   fetchDictionaryEntries,
@@ -77,6 +78,7 @@ export function createStudySession(view: StudyView): StudySession {
       : undefined
   );
   const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
+  const vocab = $derived(lesson ? buildLessonVocabulary(lesson, lessonDictionary) : null);
 
   const arrowSeeker = createArrowSeekCoalescer((targetSeconds) => {
     if (playerState !== 'playing') view.playerPause();
@@ -562,10 +564,24 @@ export function createStudySession(view: StudyView): StudySession {
     }
   }
 
+  function speakText(text: string) {
+    if (!text) return;
+    const started = speakLessonWord(text, lesson?.languageCode);
+    if (!started) toast('Audio is not available in this preview.');
+  }
+
   function speakWord() {
     if (!selectedToken) return;
-    const started = speakLessonWord(selectedToken.w, lesson?.languageCode);
-    if (!started) toast('Audio is not available in this preview.');
+    speakText(selectedToken.w);
+  }
+
+  function jumpToTime(seconds: number) {
+    closeCard();
+    wordsModalOpen = false;
+    autoScroll = true;
+    showJump = false;
+    seekTo(seconds);
+    view.playerPlay();
   }
 
   function replayClip() {
@@ -593,6 +609,20 @@ export function createStudySession(view: StudyView): StudySession {
     }
   }
 
+  function toggleSaveWord(item: SavedWord) {
+    const existingIndex = savedWords.findIndex((saved) => saved.key === item.key);
+    if (existingIndex >= 0) {
+      savedWords.splice(existingIndex, 1);
+      persistState();
+      toast(`Removed “${item.word}”`);
+      return;
+    }
+
+    savedWords.push(item);
+    persistState();
+    toast(`Saved “${item.word}” to your words`);
+  }
+
   function toggleSave() {
     const token = selectedToken;
     if (!token || !lesson) return;
@@ -600,19 +630,9 @@ export function createStudySession(view: StudyView): StudySession {
     const entry = dictForWord(token.w, lesson.languageCode, lessonDictionary);
     const key = lemmaKey(token.w, lesson.languageCode, lessonDictionary);
     token.lemma = key;
-    const existingIndex = savedWords.findIndex((item) => item.key === key);
 
     const displayWord = token.display ?? token.w;
-    if (existingIndex >= 0) {
-      savedWords.splice(existingIndex, 1);
-      persistState();
-      toast(`Removed “${displayWord}”`);
-      return;
-    }
-
-    savedWords.push({ key, word: displayWord, gloss: entry.g });
-    persistState();
-    toast(`Saved “${displayWord}” to your words`);
+    toggleSaveWord({ key, word: displayWord, gloss: entry.g });
   }
 
   function removeSaved(key: string) {
@@ -711,6 +731,9 @@ export function createStudySession(view: StudyView): StudySession {
     get savedKeys() {
       return savedKeys;
     },
+    get vocab() {
+      return vocab;
+    },
     startLoading,
     retryLoading,
     requestEnterStudy,
@@ -732,8 +755,11 @@ export function createStudySession(view: StudyView): StudySession {
     handleWindowClick,
     handleKeydown,
     speakWord,
+    speakText,
     replayClip,
+    jumpToTime,
     toggleSave,
+    toggleSaveWord,
     removeSaved
   };
 }

@@ -6,11 +6,13 @@
   let {
     title,
     subtitle,
+    wide = false,
     onClose,
     children
   }: {
     title: string;
     subtitle?: string;
+    wide?: boolean;
     onClose: () => void;
     children: Snippet;
   } = $props();
@@ -30,21 +32,23 @@
     }
   });
 
-  const dialog = css({
-    w: 'min(520px, 100%)',
-    maxH: 'min(78vh, 640px)',
-    display: 'flex',
-    flexDirection: 'column',
-    bg: 'card',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '8px',
-    boxShadow: 'lg',
-    overflow: 'hidden',
-    _mobile: {
-      rounded: '8px'
-    }
-  });
+  const dialog = $derived(
+    css({
+      w: wide ? 'min(640px, 100%)' : 'min(520px, 100%)',
+      maxH: wide ? 'min(84vh, 720px)' : 'min(78vh, 640px)',
+      display: 'flex',
+      flexDirection: 'column',
+      bg: 'card',
+      border: '1px solid',
+      borderColor: 'line',
+      rounded: '8px',
+      boxShadow: 'lg',
+      overflow: 'hidden',
+      _mobile: {
+        rounded: '8px'
+      }
+    })
+  );
 
   const header = css({
     display: 'flex',

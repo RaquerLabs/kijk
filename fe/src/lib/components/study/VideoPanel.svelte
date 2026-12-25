@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { ArrowLeft, CircleQuestionMark } from '@lucide/svelte';
+  import { ArrowLeft, BookOpen, CircleQuestionMark } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Button, Card } from '$lib/components';
   import { LANGUAGES, languageLabel } from '$lib/languages';
@@ -13,9 +13,11 @@
     rate,
     savedWordsCount,
     helpOpen,
+    vocabOpen,
     wordsOpen,
     onBack,
     onHelp,
+    onVocab,
     onWords,
     onSetRate,
     children
@@ -26,9 +28,11 @@
     rate: number;
     savedWordsCount: number;
     helpOpen: boolean;
+    vocabOpen: boolean;
     wordsOpen: boolean;
     onBack: () => void;
     onHelp: () => void;
+    onVocab: () => void;
     onWords: () => void;
     onSetRate: (rate: number) => void;
     children: Snippet;
@@ -143,6 +147,18 @@
           <CircleQuestionMark strokeWidth={2} />
         {/snippet}
         Help
+      </Button>
+      <Button
+        title="All words by frequency"
+        aria-label="Lesson vocabulary"
+        aria-haspopup="dialog"
+        aria-expanded={vocabOpen}
+        onclick={onVocab}
+      >
+        {#snippet icon()}
+          <BookOpen strokeWidth={2} />
+        {/snippet}
+        Vocab
       </Button>
       <Button
         title="Word list"

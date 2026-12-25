@@ -18,6 +18,7 @@
     Toast,
     TranscriptCard,
     VideoPanel,
+    VocabDialog,
     WordCardPopover,
     WordsDialog
   } from '$lib/components/study';
@@ -26,6 +27,7 @@
   let cardPopover = $state<WordCardPopover>();
   let player = $state<Player>();
   let helpOpen = $state(false);
+  let vocabOpen = $state(false);
 
   // The session owns behaviour; this view bridge exposes the DOM operations it needs.
   const session = createStudySession({
@@ -51,11 +53,19 @@
 
   function openHelp() {
     helpOpen = true;
+    vocabOpen = false;
+    if (session.wordsModalOpen) session.toggleWordsModal();
+  }
+
+  function openVocab() {
+    vocabOpen = true;
+    helpOpen = false;
     if (session.wordsModalOpen) session.toggleWordsModal();
   }
 
   function toggleWords() {
     helpOpen = false;
+    vocabOpen = false;
     session.toggleWordsModal();
   }
 
@@ -71,6 +81,8 @@
     loadedRouteKey = routeKey;
 
     untrack(() => {
+      helpOpen = false;
+      vocabOpen = false;
       savePreferredLanguage(languageCode);
       session.startLoading(videoId, languageCode);
     });
@@ -144,9 +156,11 @@
         rate={session.rate}
         savedWordsCount={session.savedWords.length}
         {helpOpen}
+        {vocabOpen}
         wordsOpen={session.wordsModalOpen}
         onBack={openHome}
         onHelp={openHelp}
+        onVocab={openVocab}
         onWords={toggleWords}
         onSetRate={session.setRate}
       >
@@ -199,6 +213,18 @@
 
   {#if helpOpen}
     <HelpDialog onClose={() => (helpOpen = false)} />
+  {/if}
+
+  {#if vocabOpen && session.vocab}
+    <VocabDialog
+      vocab={session.vocab}
+      languageCode={lesson.languageCode}
+      savedKeys={session.savedKeys}
+      onClose={() => (vocabOpen = false)}
+      onSpeak={session.speakText}
+      onJumpToTime={session.jumpToTime}
+      onToggleSave={session.toggleSaveWord}
+    />
   {/if}
 
   {#if session.wordsModalOpen}

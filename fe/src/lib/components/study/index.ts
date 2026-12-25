@@ -6,6 +6,7 @@ export { default as StopsPanel } from './StopsPanel.svelte';
 export { default as Toast } from './Toast.svelte';
 export { default as TranscriptCard } from './TranscriptCard.svelte';
 export { default as VideoPanel } from './VideoPanel.svelte';
+export { default as VocabDialog } from './VocabDialog.svelte';
 export { default as WordCard } from './WordCard.svelte';
 export { default as WordCardPopover } from './WordCardPopover.svelte';
 export { default as WordsDialog } from './WordsDialog.svelte';

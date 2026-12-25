@@ -1,4 +1,11 @@
-import type { DictionaryEntry, Lesson, LessonLine, SavedWord, Token } from '$lib/lesson';
+import type {
+  DictionaryEntry,
+  Lesson,
+  LessonLine,
+  LessonVocabulary,
+  SavedWord,
+  Token
+} from '$lib/lesson';
 
 export type StopSlot = number | null;
 
@@ -52,6 +59,7 @@ export interface StudySession {
   readonly selectedLine: LessonLine | undefined;
   readonly selectedEntry: DictionaryEntry | undefined;
   readonly savedKeys: Set<string>;
+  readonly vocab: LessonVocabulary | null;
 
   startLoading(videoId: string, languageCode: string, showLoading?: boolean): void;
   retryLoading(): void;
@@ -74,7 +82,10 @@ export interface StudySession {
   handleWindowClick(event: MouseEvent): void;
   handleKeydown(event: KeyboardEvent): void;
   speakWord(): void;
+  speakText(text: string): void;
   replayClip(): void;
+  jumpToTime(seconds: number): void;
   toggleSave(): void;
+  toggleSaveWord(item: SavedWord): void;
   removeSaved(key: string): void;
 }
