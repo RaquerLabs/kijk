@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Card } from '$lib/components';
-  import { fmtTimeMs, STOP_SLOTS } from '$lib/lesson';
+  import { STOP_SLOTS } from '$lib/lesson';
   import type { StopSlot } from '$lib/study/types';
+  import StopSlotButton from './StopSlotButton.svelte';
 
   let {
     stops,
@@ -148,122 +148,6 @@
       display: 'none'
     }
   });
-
-  const emptySlot = css({
-    flex: 'none',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minW: '36px',
-    h: '36px',
-    px: '10px',
-    border: '1px dashed',
-    borderColor: 'line',
-    rounded: '8px',
-    bg: 'transparent',
-    color: 'muted',
-    cursor: 'pointer',
-    transition: 'border-color 0.15s, background 0.15s, color 0.15s',
-    _hover: {
-      borderStyle: 'solid',
-      borderColor: 'rgba(228, 87, 46, 0.45)',
-      bg: 'accent-soft',
-      color: 'accent-deep'
-    }
-  });
-
-  const emptyIndex = css({
-    fontFamily: 'serif',
-    fontSize: '19px',
-    fontWeight: 500,
-    lineHeight: 1,
-    letterSpacing: '-0.02em'
-  });
-
-  const stopChip = css({
-    flex: 'none',
-    display: 'inline-flex',
-    alignItems: 'center',
-    border: '1px solid',
-    borderColor: 'line',
-    rounded: '8px',
-    bg: 'paper',
-    transition: 'border-color 0.15s, background 0.15s',
-    _hover: {
-      borderColor: 'rgba(228, 87, 46, 0.45)'
-    },
-    '&[data-firing="true"]': {
-      bg: 'accent',
-      borderColor: 'accent'
-    },
-    '&[data-firing="true"] [data-stop-index], &[data-firing="true"] [data-stop-time]': {
-      color: 'white'
-    },
-    '&[data-fresh="true"]': {
-      animationName: 'stopPop',
-      animationDuration: '350ms',
-      animationTimingFunction: 'ease',
-      _motionReduce: {
-        animationName: 'none'
-      }
-    }
-  });
-
-  const stopJump = css({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '7px',
-    border: '0',
-    bg: 'transparent',
-    p: '7px 8px 7px 10px',
-    rounded: '8px',
-    cursor: 'pointer'
-  });
-
-  const stopIndex = css({
-    fontFamily: 'serif',
-    fontSize: '20px',
-    fontWeight: 500,
-    lineHeight: 1,
-    letterSpacing: '-0.02em',
-    color: 'ink'
-  });
-
-  const stopTime = css({
-    fontFamily: 'mono',
-    fontSize: '10.5px',
-    fontWeight: 600,
-    lineHeight: 1.2,
-    color: 'muted',
-    fontVariantNumeric: 'tabular-nums',
-    whiteSpace: 'nowrap',
-    letterSpacing: '-0.02em'
-  });
-
-  const stopX = css({
-    flex: 'none',
-    w: '18px',
-    h: '18px',
-    mr: '5px',
-    rounded: '8px',
-    border: '0',
-    bg: 'transparent',
-    color: 'muted',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    p: 0,
-    cursor: 'pointer',
-    transition: 'background 0.15s, color 0.15s',
-    _hover: {
-      bg: 'accent-soft',
-      color: 'accent-deep'
-    },
-    '& svg': {
-      w: '10px',
-      h: '10px'
-    }
-  });
 </script>
 
 <Card title="Stops" ariaLabel="Stop points">
@@ -277,46 +161,14 @@
           onwheel={handleWheel}
         >
           {#each STOP_SLOTS as slot (slot)}
-            {@const time = stops[slot] ?? null}
-            {#if time === null}
-              <button
-                type="button"
-                class={emptySlot}
-                data-slot={slot}
-                title={`Save current time to stop ${slot} (press ${slot})`}
-                aria-label={`Save current time to stop ${slot}`}
-                onclick={() => onTrigger(slot)}
-              >
-                <span class={emptyIndex}>{slot}</span>
-              </button>
-            {:else}
-              <div
-                class={stopChip}
-                data-slot={slot}
-                data-firing={firingIndex === slot}
-                data-fresh={freshIndex === slot}
-              >
-                <button
-                  type="button"
-                  class={stopJump}
-                  title={`Replay from ${fmtTimeMs(time)} (press ${slot})`}
-                  aria-label={`Replay stop ${slot} at ${fmtTimeMs(time)}`}
-                  onclick={() => onTrigger(slot)}
-                >
-                  <span class={stopIndex} data-stop-index>{slot}</span>
-                  <span class={stopTime} data-stop-time>{fmtTimeMs(time)}</span>
-                </button>
-                <button
-                  type="button"
-                  class={stopX}
-                  aria-label={`Clear stop ${slot} at ${fmtTimeMs(time)}`}
-                  title={`Clear stop ${slot} (Shift + ${slot})`}
-                  onclick={() => onClear(slot)}
-                >
-                  <X strokeWidth={2.6} />
-                </button>
-              </div>
-            {/if}
+            <StopSlotButton
+              {slot}
+              time={stops[slot] ?? null}
+              firing={firingIndex === slot}
+              fresh={freshIndex === slot}
+              onTrigger={() => onTrigger(slot)}
+              onClear={() => onClear(slot)}
+            />
           {/each}
         </div>
       </div>

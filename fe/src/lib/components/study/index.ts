@@ -1,6 +1,7 @@
 export { default as HelpDialog } from './HelpDialog.svelte';
 export { default as LoadingScreen } from './LoadingScreen.svelte';
 export { default as Player } from './Player.svelte';
+export { default as StopSlotButton } from './StopSlotButton.svelte';
 export { default as StopsPanel } from './StopsPanel.svelte';
 export { default as Toast } from './Toast.svelte';
 export { default as TranscriptCard } from './TranscriptCard.svelte';

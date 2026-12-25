@@ -1,42 +1,65 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import { css } from 'styled-system/css';
+  import { css, cx } from 'styled-system/css';
+
+  type ButtonVariant = 'default' | 'dashed' | 'ghost' | 'plain';
+  type ButtonSize = 'md' | 'sm' | 'icon';
 
   let {
     active,
     centered = false,
+    fit = false,
+    variant = 'default',
+    size = 'md',
     badge,
     icon,
     children,
+    class: extraClass = '',
     ...rest
   }: HTMLButtonAttributes & {
     active?: boolean;
     centered?: boolean;
+    fit?: boolean;
+    variant?: ButtonVariant;
+    size?: ButtonSize;
     badge?: number | string;
     icon?: Snippet;
     children?: Snippet;
+    class?: string;
   } = $props();
 
-  const buttonClass = $derived(
+  const baseClass = $derived(
     css({
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: centered ? 'center' : 'flex-start',
-      gap: '6px',
-      w: '100%',
-      h: '38px',
-      px: '6px',
-      border: '1px solid',
-      borderColor: 'line',
-      bg: 'card',
+      flex: fit ? 'none' : undefined,
+      w: fit ? 'auto' : '100%',
       rounded: '8px',
       fontSize: '12px',
       fontWeight: 600,
-      color: 'ink-2',
       whiteSpace: 'nowrap',
+      cursor: 'pointer',
       transition: 'background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s',
-      _hover: {
+      _disabled: {
+        opacity: 0.35,
+        cursor: 'not-allowed',
+        transform: 'none'
+      },
+      '& svg': {
+        flex: 'none'
+      }
+    })
+  );
+
+  const variantClasses: Record<ButtonVariant, string> = {
+    default: css({
+      border: '1px solid',
+      borderColor: 'line',
+      bg: 'card',
+      color: 'ink-2',
+      '&:hover:not(:disabled)': {
         bg: 'accent-soft',
         borderColor: 'rgba(228, 87, 46, 0.4)',
         color: 'accent-deep',
@@ -46,9 +69,42 @@
         bg: 'accent-soft',
         borderColor: 'rgba(228, 87, 46, 0.4)',
         color: 'accent-deep'
-      },
+      }
+    }),
+    dashed: css({
+      border: '1px dashed',
+      borderColor: 'line',
+      bg: 'transparent',
+      color: 'muted',
+      '&:hover:not(:disabled)': {
+        borderStyle: 'solid',
+        borderColor: 'rgba(228, 87, 46, 0.45)',
+        bg: 'accent-soft',
+        color: 'accent-deep'
+      }
+    }),
+    ghost: css({
+      border: '0',
+      bg: 'transparent',
+      color: 'muted',
+      '&:hover:not(:disabled)': {
+        bg: 'accent-soft',
+        color: 'accent-deep'
+      }
+    }),
+    plain: css({
+      border: '0',
+      bg: 'transparent',
+      color: 'inherit'
+    })
+  };
+
+  const sizeClasses: Record<ButtonSize, string> = {
+    md: css({
+      gap: '6px',
+      h: '38px',
+      px: '6px',
       '& svg': {
-        flex: 'none',
         w: '15px',
         h: '15px'
       },
@@ -61,8 +117,27 @@
         fontSize: '11px',
         rounded: '8px'
       }
+    }),
+    sm: css({
+      gap: '7px',
+      minW: '36px',
+      h: '36px',
+      px: '10px',
+      '& svg': {
+        w: '14px',
+        h: '14px'
+      }
+    }),
+    icon: css({
+      w: '18px',
+      h: '18px',
+      p: 0,
+      '& svg': {
+        w: '10px',
+        h: '10px'
+      }
     })
-  );
+  };
 
   const panelLabel = css({
     _mobile: {
@@ -85,7 +160,12 @@
   });
 </script>
 
-<button type="button" {...rest} aria-pressed={active} class={buttonClass}>
+<button
+  type="button"
+  {...rest}
+  aria-pressed={active}
+  class={cx(baseClass, variantClasses[variant], sizeClasses[size], extraClass)}
+>
   {#if icon}
     {@render icon()}
   {:else if badge !== undefined}
