@@ -7,7 +7,8 @@
     PhonemeCoachingCard,
     PhonemePicker,
     PoseControls,
-    SideMouthDiagram
+    SideMouthDiagram,
+    ThreeMouthDiagram
   } from '$lib/components/speak';
   import {
     AnimatedPose,
@@ -223,14 +224,18 @@
         <Card title="Mouth & tongue position" ariaLabel="Side and front mouth diagrams">
           <div class={stageInner}>
             <div class={viewBlock}>
-              <span class={viewHeading}>Side cross-section</span>
-              <SideMouthDiagram
-                pose={animatedPose.current}
-                velumProgress={animatedPose.velumProgress}
-                {showLabels}
-                {showAirflow}
-                threeD={show3D}
-              />
+              <span class={viewHeading}>{show3D ? '3D mouth' : 'Side cross-section'}</span>
+              {#if show3D}
+                <ThreeMouthDiagram pose={animatedPose.current} />
+              {:else}
+                <SideMouthDiagram
+                  pose={animatedPose.current}
+                  velumProgress={animatedPose.velumProgress}
+                  {showLabels}
+                  {showAirflow}
+                  threeD={false}
+                />
+              {/if}
             </div>
             <div class={viewBlock}>
               <span class={viewHeading}>Front mirror view</span>
@@ -238,7 +243,6 @@
             </div>
           </div>
         </Card>
-
         <Card title="How to say it" ariaLabel="Phoneme pronunciation coaching and examples">
           <PhonemeCoachingCard
             phoneme={selectedPhoneme}
