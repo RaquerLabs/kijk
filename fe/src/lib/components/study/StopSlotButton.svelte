@@ -27,6 +27,7 @@
     flex: 'none',
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     h: '36px',
     border: '1px solid',
     borderColor: 'line',
@@ -56,19 +57,18 @@
   const stopJumpContent = css({
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: '7px'
   });
 
-  // Iowan Old Style reserves extra ascender headroom; a slight upward shift centers digits optically.
   const slotNumber = css({
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     fontFamily: 'serif',
     fontSize: '19px',
     fontWeight: 500,
-    lineHeight: 1,
-    letterSpacing: '-0.02em',
-    transform: 'translateY(-2px)'
+    lineHeight: 1
   });
 
   const filledNumber = css({
@@ -78,6 +78,7 @@
   const stopTime = css({
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     fontFamily: 'mono',
     fontSize: '10.5px',
     fontWeight: 600,
@@ -89,7 +90,8 @@
   });
 
   const clearButton = css({
-    mr: '5px'
+    ml: '-4px',
+    mr: '6px'
   });
 </script>
 
@@ -111,6 +113,7 @@
     <Button
       variant="plain"
       size="sm"
+      centered
       fit
       title={`Replay from ${formattedTime} (press ${slot})`}
       aria-label={`Replay stop ${slot} at ${formattedTime}`}

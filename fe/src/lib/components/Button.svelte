@@ -36,6 +36,7 @@
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: centered ? 'center' : 'flex-start',
+      textAlign: centered ? 'center' : 'left',
       flex: fit || isIconSize ? 'none' : undefined,
       w: isIconSize ? undefined : fit ? 'auto' : '100%',
       rounded: '8px',
@@ -150,6 +151,13 @@
     })
   };
 
+  const buttonContent = css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    lineHeight: 1
+  });
+
   const panelLabel = css({
     _mobile: {
       display: 'none'
@@ -183,7 +191,7 @@
     <span class={badgeStyle}>{badge}</span>
   {/if}
   {#if children}
-    <span class={icon ? panelLabel : undefined}>{@render children()}</span>
+    <span class={cx(buttonContent, icon ? panelLabel : undefined)}>{@render children()}</span>
   {/if}
   {#if icon && badge !== undefined}
     <span class={badgeStyle}>{badge}</span>
