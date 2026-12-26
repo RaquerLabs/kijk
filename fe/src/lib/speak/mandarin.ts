@@ -7,6 +7,11 @@ export const PHONEME_GROUPS: PhonemeGroup[] = [
     hint: 'Open mouth shapes — watch tongue height and lip rounding'
   },
   {
+    id: 'stops',
+    label: 'Stops',
+    hint: 'b · p · d · t · g · k — all voiceless; contrast NO puff vs. strong puff'
+  },
+  {
     id: 'retroflex',
     label: 'Curled Back',
     hint: 'zh · ch · sh · r — curl the tongue tip up behind the gum ridge'
@@ -23,8 +28,8 @@ export const PHONEME_GROUPS: PhonemeGroup[] = [
   },
   {
     id: 'nasals_other',
-    label: 'Nasals & Core',
-    hint: 'm · n · ng · l · f · h — nasal valve, side flow, and lip/back friction'
+    label: 'Nasals, Glides & Core',
+    hint: 'm · n · ng · l · f · h · y · w — nasal valve, side flow, friction, and glides'
   }
 ];
 
@@ -184,6 +189,164 @@ export const MANDARIN_PHONEMES: PhonemePreset[] = [
       velumOpen: false,
       voiced: true,
       airflow: 'smooth'
+    }
+  },
+
+  // ── Stops (Unaspirated vs. Aspirated) ─────────────────────────────────────
+  {
+    id: 'b',
+    pinyin: 'b',
+    ipa: '[p]',
+    group: 'stops',
+    name: 'Lip stop "b" (no puff)',
+    tip: 'Press both lips together cleanly and release with NO puff of air and NO throat vibration — softer and less voiced than English "b".',
+    airCue: 'Voiceless bilabial stop; gentle release, no puff.',
+    compareWith: ['p', 'm', 'd'],
+    examples: [
+      { hanzi: '爸', pinyin: 'bà', meaning: 'dad' },
+      { hanzi: '白', pinyin: 'bái', meaning: 'white' }
+    ],
+    pose: {
+      jawOpen: 0.04,
+      lipRounding: 0.0,
+      lipClosure: 'bilabial',
+      tongueTipX: 0.22,
+      tongueTipY: 0.18,
+      tongueBodyX: 0.45,
+      tongueBodyY: 0.3,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'stop'
+    }
+  },
+  {
+    id: 'p',
+    pinyin: 'p',
+    ipa: '[pʰ]',
+    group: 'stops',
+    name: 'Lip stop "p" (strong puff)',
+    tip: 'Same sealed-lip closure as "b", but build brief air pressure behind your lips and release with a sharp, strong puff of air.',
+    airCue: 'Voiceless bilabial stop + strong aspirated puff.',
+    compareWith: ['b', 'm', 'f'],
+    examples: [
+      { hanzi: '怕', pinyin: 'pà', meaning: 'to fear' },
+      { hanzi: '跑', pinyin: 'pǎo', meaning: 'to run' }
+    ],
+    pose: {
+      jawOpen: 0.06,
+      lipRounding: 0.0,
+      lipClosure: 'bilabial',
+      tongueTipX: 0.22,
+      tongueTipY: 0.18,
+      tongueBodyX: 0.45,
+      tongueBodyY: 0.3,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'aspirated'
+    }
+  },
+  {
+    id: 'd',
+    pinyin: 'd',
+    ipa: '[t]',
+    group: 'stops',
+    name: 'Gum-ridge stop "d" (no puff)',
+    tip: 'Press your tongue tip firmly against the gum ridge behind your top teeth and release cleanly with NO puff of air and quiet vocal cords.',
+    airCue: 'Voiceless alveolar stop; crisp release, no puff.',
+    compareWith: ['t', 'n', 'b'],
+    examples: [
+      { hanzi: '大', pinyin: 'dà', meaning: 'big' },
+      { hanzi: '多', pinyin: 'duō', meaning: 'many' }
+    ],
+    pose: {
+      jawOpen: 0.18,
+      lipRounding: -0.1,
+      lipClosure: 'open',
+      tongueTipX: 0.38,
+      tongueTipY: 0.98,
+      tongueBodyX: 0.42,
+      tongueBodyY: 0.44,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'stop'
+    }
+  },
+  {
+    id: 't',
+    pinyin: 't',
+    ipa: '[tʰ]',
+    group: 'stops',
+    name: 'Gum-ridge stop "t" (strong puff)',
+    tip: 'Same tongue-tip seal against the gum ridge as "d", but pop it open with a crisp, strong puff of air.',
+    airCue: 'Voiceless alveolar stop + strong aspirated burst.',
+    compareWith: ['d', 'n', 'c'],
+    examples: [
+      { hanzi: '他', pinyin: 'tā', meaning: 'he / him' },
+      { hanzi: '天', pinyin: 'tiān', meaning: 'sky / day' }
+    ],
+    pose: {
+      jawOpen: 0.2,
+      lipRounding: -0.1,
+      lipClosure: 'open',
+      tongueTipX: 0.38,
+      tongueTipY: 0.98,
+      tongueBodyX: 0.42,
+      tongueBodyY: 0.44,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'aspirated'
+    }
+  },
+  {
+    id: 'g',
+    pinyin: 'g',
+    ipa: '[k]',
+    group: 'stops',
+    name: 'Back stop "g" (no puff)',
+    tip: 'Keep your tongue tip low and press the BACK of your tongue up against the soft palate, then release cleanly with NO puff and quiet throat.',
+    airCue: 'Voiceless velar stop at the soft palate; no puff.',
+    compareWith: ['k', 'h', 'ng'],
+    examples: [
+      { hanzi: '哥', pinyin: 'gē', meaning: 'older brother' },
+      { hanzi: '高', pinyin: 'gāo', meaning: 'tall / high' }
+    ],
+    pose: {
+      jawOpen: 0.28,
+      lipRounding: 0.0,
+      lipClosure: 'open',
+      tongueTipX: 0.2,
+      tongueTipY: 0.14,
+      tongueBodyX: 0.9,
+      tongueBodyY: 0.98,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'stop'
+    }
+  },
+  {
+    id: 'k',
+    pinyin: 'k',
+    ipa: '[kʰ]',
+    group: 'stops',
+    name: 'Back stop "k" (strong puff)',
+    tip: 'Same back-of-tongue seal against the soft palate as "g", but release with a strong burst of breath.',
+    airCue: 'Voiceless velar stop + strong aspirated puff.',
+    compareWith: ['g', 'h', 'ng'],
+    examples: [
+      { hanzi: '看', pinyin: 'kàn', meaning: 'to look' },
+      { hanzi: '口', pinyin: 'kǒu', meaning: 'mouth' }
+    ],
+    pose: {
+      jawOpen: 0.3,
+      lipRounding: 0.0,
+      lipClosure: 'open',
+      tongueTipX: 0.2,
+      tongueTipY: 0.14,
+      tongueBodyX: 0.9,
+      tongueBodyY: 0.98,
+      velumOpen: false,
+      voiced: false,
+      airflow: 'aspirated'
     }
   },
 
@@ -608,6 +771,58 @@ export const MANDARIN_PHONEMES: PhonemePreset[] = [
       velumOpen: false,
       voiced: false,
       airflow: 'turbulent'
+    }
+  },
+  {
+    id: 'y',
+    pinyin: 'y',
+    ipa: '[j]',
+    group: 'nasals_other',
+    name: 'Front glide "y"',
+    tip: 'Arch the front of your tongue high toward the hard palate like "i" and glide smoothly into the following vowel (before "u", round your lips like "ü").',
+    airCue: 'Smooth voiced glide from a high front tongue position.',
+    compareWith: ['i', 'ü', 'w'],
+    examples: [
+      { hanzi: '牙', pinyin: 'yá', meaning: 'tooth' },
+      { hanzi: '有', pinyin: 'yǒu', meaning: 'to have' }
+    ],
+    pose: {
+      jawOpen: 0.14,
+      lipRounding: -0.78,
+      lipClosure: 'open',
+      tongueTipX: 0.15,
+      tongueTipY: 0.25,
+      tongueBodyX: 0.14,
+      tongueBodyY: 0.9,
+      velumOpen: false,
+      voiced: true,
+      airflow: 'smooth'
+    }
+  },
+  {
+    id: 'w',
+    pinyin: 'w',
+    ipa: '[w]',
+    group: 'nasals_other',
+    name: 'Rounded glide "w"',
+    tip: 'Start with tight rounded lips and a high back tongue like "u", then smoothly open and glide into the following vowel.',
+    airCue: 'Smooth voiced glide from tightly rounded lips.',
+    compareWith: ['u', 'o', 'y'],
+    examples: [
+      { hanzi: '我', pinyin: 'wǒ', meaning: 'I / me' },
+      { hanzi: '问', pinyin: 'wèn', meaning: 'to ask' }
+    ],
+    pose: {
+      jawOpen: 0.16,
+      lipRounding: 0.95,
+      lipClosure: 'open',
+      tongueTipX: 0.42,
+      tongueTipY: 0.18,
+      tongueBodyX: 0.88,
+      tongueBodyY: 0.86,
+      velumOpen: false,
+      voiced: true,
+      airflow: 'smooth'
     }
   }
 ];

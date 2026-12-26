@@ -31,7 +31,8 @@ export interface PhonemeExample {
   meaning: string;
 }
 
-export type PhonemeGroupId = 'vowels' | 'retroflex' | 'palatal' | 'alveolar' | 'nasals_other';
+export type PhonemeGroupId =
+  'vowels' | 'stops' | 'retroflex' | 'palatal' | 'alveolar' | 'nasals_other';
 
 export interface PhonemeGroup {
   id: PhonemeGroupId;

@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeFrontView,
-  computeSideView,
+  buildWordAnimationPlan,
+  computeAirflow3D,
+  computeMouth3DSpine,
+  dentalArchPoint,
   findPhoneme,
   MANDARIN_PHONEMES,
-  palateCeilingY,
+  palateCeiling3D,
   PHONEME_GROUPS,
+  rotateAroundJawPivot,
+  sampleMonotoneCubic,
+  sampleWordTrajectory,
+  splitPinyinSyllables,
+  stripPinyinTones,
   type ArticulationPose
 } from './index';
 
@@ -60,70 +67,65 @@ describe('Mandarin phoneme presets', () => {
     const r = findPhoneme('r');
     expect(sh.pose.voiced).toBe(false);
     expect(r.pose.voiced).toBe(true);
+
+    // Mandarin stop pairs are all voiceless; contrast is stop vs. aspirated
+    for (const [unaspirated, aspirated] of [
+      ['b', 'p'],
+      ['d', 't'],
+      ['g', 'k']
+    ]) {
+      const u = findPhoneme(unaspirated);
+      const a = findPhoneme(aspirated);
+      expect(u.pose.voiced).toBe(false);
+      expect(a.pose.voiced).toBe(false);
+      expect(u.pose.airflow).toBe('stop');
+      expect(a.pose.airflow).toBe('aspirated');
+    }
+
+    expect(findPhoneme('y').pose.tongueBodyX).toBeLessThan(0.2);
+    expect(findPhoneme('w').pose.lipRounding).toBeGreaterThan(0.85);
   });
 });
 
-describe('Mouth & tongue SVG geometry', () => {
-  it('renders clean NaN-free SVG paths for every preset in both views', () => {
+describe('3D mouth kinematics & airflow geometry', () => {
+  it('computes finite, ceiling-clamped 3D tongue splines and airflow for every Mandarin preset', () => {
     for (const p of MANDARIN_PHONEMES) {
-      const side = computeSideView(p.pose);
-      const front = computeFrontView(p.pose);
+      const kin = computeMouth3DSpine(p.pose);
+      expect(kin.spine.length).toBe(6);
 
-      for (const path of [
-        side.headUpperPath,
-        side.nasalCavityPath,
-        side.upperToothPath,
-        side.velumPath,
-        side.lowerJawPath,
-        side.lowerToothPath,
-        side.tonguePath,
-        front.outerLipPath
-      ]) {
-        expect(path).not.toContain('NaN');
-        expect(path).not.toContain('undefined');
-        expect(path.length).toBeGreaterThan(10);
+      for (const pt of kin.spine) {
+        expect(Number.isFinite(pt.x)).toBe(true);
+        expect(Number.isFinite(pt.y)).toBe(true);
+        expect(Number.isFinite(pt.z)).toBe(true);
       }
 
-      // Tongue tip and body never clip above the oral palate ceiling
-      expect(side.tongueTip.y).toBeGreaterThanOrEqual(
-        palateCeilingY(side.tongueTip.x, p.pose.velumOpen)
-      );
-      expect(side.tongueBody.y).toBeGreaterThanOrEqual(
-        palateCeilingY(side.tongueBody.x, p.pose.velumOpen)
-      );
+      // Tongue tip and body stay strictly beneath the 3D oral palate ceiling
+      expect(kin.tip.y).toBeLessThanOrEqual(palateCeiling3D(kin.tip.x, kin.velumOpenFactor));
+      expect(kin.body.y).toBeLessThanOrEqual(palateCeiling3D(kin.body.x, kin.velumOpenFactor));
+
+      const airflow = computeAirflow3D(p.pose, kin);
+      if (p.pose.velumOpen || p.pose.airflow === 'nasal') {
+        expect(airflow.nasalCurve).not.toBeNull();
+      }
+      if (p.pose.airflow === 'lateral') {
+        expect(airflow.oralCurves.length).toBe(2);
+      }
+      if (p.pose.airflow === 'aspirated') {
+        expect(airflow.burstCurves.length).toBe(3);
+      }
     }
   });
 
-  it('produces nasal air paths for m, n, ng and aspirated burst streaks for ch, q, c', () => {
-    for (const id of ['m', 'n', 'ng']) {
-      const side = computeSideView(findPhoneme(id).pose);
-      expect(side.velumOpen).toBe(true);
-      expect(side.nasalAirPath).toBeTruthy();
-    }
+  it('handles extreme out-of-range poses safely and forms a symmetric dental arch', () => {
+    const frontTooth = { x: -1.46, y: -0.08, z: 0 };
+    const closed = rotateAroundJawPivot(frontTooth, 0);
+    const open = rotateAroundJawPivot(frontTooth, 0.4);
+    expect(open.y).toBeLessThan(closed.y);
 
-    for (const id of ['ch', 'q', 'c']) {
-      const side = computeSideView(findPhoneme(id).pose);
-      const front = computeFrontView(findPhoneme(id).pose);
-      expect(side.burstPaths.length).toBe(3);
-      expect(front.burstPaths.length).toBe(3);
-    }
-
-    const zhSide = computeSideView(findPhoneme('zh').pose);
-    expect(zhSide.stopPoint).not.toBeNull();
-    expect(zhSide.burstPaths.length).toBe(0);
-  });
-
-  it('handles bilabial, labiodental, lateral, and extreme out-of-range poses safely', () => {
-    const mFront = computeFrontView(findPhoneme('m').pose);
-    expect(mFront.lipSeamPath).toBeTruthy();
-    expect(mFront.innerOpeningPath).toBe('');
-
-    const fFront = computeFrontView(findPhoneme('f').pose);
-    expect(fFront.upperTeethPath).toBeTruthy();
-    expect(fFront.lowerTeethPath).toBeNull();
-
-    const lFront = computeFrontView(findPhoneme('l').pose);
-    expect(lFront.lateralArrowPaths.length).toBe(2);
+    const left = dentalArchPoint(-0.5, 1.58, 0.96);
+    const right = dentalArchPoint(0.5, 1.58, 0.96);
+    expect(left.x).toBeCloseTo(right.x, 5);
+    expect(left.z).toBeCloseTo(-right.z, 5);
 
     const extreme: ArticulationPose = {
       jawOpen: 5,
@@ -137,8 +139,122 @@ describe('Mouth & tongue SVG geometry', () => {
       voiced: true,
       airflow: 'smooth'
     };
-    const side = computeSideView(extreme);
-    expect(side.tonguePath).not.toContain('NaN');
-    expect(side.tongueTip.y).toBeGreaterThanOrEqual(palateCeilingY(side.tongueTip.x, false));
+    const kin = computeMouth3DSpine(extreme);
+    expect(kin.spine.every((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y))).toBe(true);
+    expect(kin.tip.y).toBeLessThanOrEqual(palateCeiling3D(kin.tip.x, 0));
+  });
+});
+
+describe('Mandarin word speaking animation', () => {
+  it('strips tone marks while preserving ü and splits multi-syllable pinyin accurately', () => {
+    expect(stripPinyinTones('nǚ')).toBe('nü');
+    expect(stripPinyinTones('zàijiàn')).toBe('zaijian');
+    expect(splitPinyinSyllables('xièxie')).toEqual(['xie', 'xie']);
+    expect(splitPinyinSyllables('zàijiàn')).toEqual(['zai', 'jian']);
+    expect(splitPinyinSyllables('zhōng')).toEqual(['zhong']);
+  });
+
+  it('builds valid animated mouth sequences for every example word in MANDARIN_PHONEMES', () => {
+    for (const phoneme of MANDARIN_PHONEMES) {
+      for (const ex of phoneme.examples) {
+        const plan = buildWordAnimationPlan(ex.hanzi, ex.pinyin);
+        expect(plan.keyframes.length).toBeGreaterThanOrEqual(2);
+        expect(plan.totalDurationMs).toBeGreaterThan(200);
+
+        for (const kf of plan.keyframes) {
+          expect(kf.transitionMs).toBeGreaterThan(0);
+          expect(kf.holdMs).toBeGreaterThan(0);
+          const kin3d = computeMouth3DSpine(kf.pose);
+          expect(kin3d.spine.every((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y))).toBe(
+            true
+          );
+        }
+      }
+    }
+  });
+
+  it('captures key Mandarin coarticulation details (nasals, palatals + ü, retroflex apical i, diphthongs)', () => {
+    const zhong = buildWordAnimationPlan('中', 'zhōng');
+    expect(zhong.keyframes.map((k) => k.label)).toEqual(['zh', 'o', '-ng']);
+    expect(zhong.keyframes[0].pose.tongueTipX).toBeGreaterThan(0.7);
+    expect(zhong.keyframes[1].pose.lipRounding).toBeGreaterThan(0.6);
+    expect(zhong.keyframes[2].pose.velumOpen).toBe(true);
+
+    const qu = buildWordAnimationPlan('去', 'qù');
+    expect(qu.keyframes.map((k) => k.label)).toEqual(['q', 'ü']);
+    expect(qu.keyframes[1].pose.lipRounding).toBeGreaterThan(0.8);
+    expect(qu.keyframes[1].pose.tongueBodyX).toBeLessThan(0.3);
+
+    const chi = buildWordAnimationPlan('吃', 'chī');
+    expect(chi.keyframes[1].pose.voiced).toBe(true);
+    expect(chi.keyframes[1].pose.tongueTipX).toBeGreaterThan(0.7);
+
+    const mao = buildWordAnimationPlan('猫', 'māo');
+    expect(mao.keyframes.map((k) => k.label)).toEqual(['m', 'a', 'o']);
+    expect(mao.keyframes[0].pose.lipClosure).toBe('bilabial');
+    expect(mao.keyframes[1].pose.jawOpen).toBeGreaterThan(0.8);
+    expect(mao.keyframes[2].pose.lipRounding).toBeGreaterThan(0.6);
+  });
+
+  it('produces fluid, jump-free 60fps trajectories with zero overshoot across lip closures and tongue curls', () => {
+    // Monotone cubic stays strictly bounded between knots (zero overshoot)
+    const times = [0, 200, 500, 800];
+    const vals = [0, 1, 1, 0];
+    for (let t = 0; t <= 800; t += 10) {
+      const v = sampleMonotoneCubic(times, vals, t);
+      expect(v).toBeGreaterThanOrEqual(-1e-6);
+      expect(v).toBeLessThanOrEqual(1 + 1e-6);
+    }
+
+    // Verify 16ms (~60fps) step continuity for bilabial (māo), labiodental (fàn), and retroflex-nasal (zhōng)
+    const cases = [
+      { phonemeId: 'm', hanzi: '猫', pinyin: 'māo' },
+      { phonemeId: 'f', hanzi: '饭', pinyin: 'fàn' },
+      { phonemeId: 'zh', hanzi: '中', pinyin: 'zhōng' }
+    ];
+
+    for (const c of cases) {
+      const plan = buildWordAnimationPlan(c.hanzi, c.pinyin);
+      expect(plan.knotTimes.length).toBe(plan.keyframes.length);
+      expect(plan.knotTimes[0]).toBe(0);
+      expect(plan.knotTimes[plan.knotTimes.length - 1]).toBe(plan.totalDurationMs);
+
+      let prevFrame = sampleWordTrajectory(plan, 0);
+      let prevKin = computeMouth3DSpine(prevFrame.pose, prevFrame.blend);
+
+      for (let t = 16; t <= plan.totalDurationMs; t += 16) {
+        const frame = sampleWordTrajectory(plan, t);
+        const kin = computeMouth3DSpine(frame.pose, frame.blend);
+
+        // No channel or 3D landmark should ever jump abruptly in a single 16ms frame
+        expect(Math.abs(frame.pose.jawOpen - prevFrame.pose.jawOpen)).toBeLessThan(0.14);
+        expect(Math.abs(frame.blend.bilabialWeight - prevFrame.blend.bilabialWeight)).toBeLessThan(
+          0.16
+        );
+        expect(
+          Math.abs(frame.blend.labiodentalWeight - prevFrame.blend.labiodentalWeight)
+        ).toBeLessThan(0.16);
+        expect(Math.abs(frame.blend.velumProgress - prevFrame.blend.velumProgress)).toBeLessThan(
+          0.16
+        );
+        expect(Math.hypot(kin.tip.x - prevKin.tip.x, kin.tip.y - prevKin.tip.y)).toBeLessThan(0.16);
+        expect(
+          Math.hypot(kin.blade.x - prevKin.blade.x, kin.blade.y - prevKin.blade.y)
+        ).toBeLessThan(0.16);
+
+        prevFrame = frame;
+        prevKin = kin;
+      }
+
+      // Scrubbing to 0 hits first sound peak; scrubbing to totalDurationMs hits final sound peak
+      const startFrame = sampleWordTrajectory(plan, 0);
+      const endFrame = sampleWordTrajectory(plan, plan.totalDurationMs);
+      expect(startFrame.pose.jawOpen).toBeCloseTo(plan.keyframes[0].pose.jawOpen, 3);
+      expect(endFrame.done).toBe(true);
+      expect(endFrame.pose.jawOpen).toBeCloseTo(
+        plan.keyframes[plan.keyframes.length - 1].pose.jawOpen,
+        3
+      );
+    }
   });
 });

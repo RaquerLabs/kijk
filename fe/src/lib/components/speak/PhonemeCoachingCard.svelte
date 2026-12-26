@@ -3,50 +3,24 @@
   import { css } from 'styled-system/css';
   import { Button } from '$lib/components';
   import { findPhoneme, type PhonemeExample, type PhonemePreset } from '$lib/speak';
-  import { speakLessonWord } from '$lib/study/speech';
 
   let {
     phoneme,
     isCustomized = false,
+    speakingHanzi = null,
+    onPlayExample,
     onCompare,
     onReset
   }: {
     phoneme: PhonemePreset;
     isCustomized?: boolean;
+    speakingHanzi?: string | null;
+    onPlayExample: (example: PhonemeExample) => void;
     onCompare: (target: PhonemePreset) => void;
     onReset: () => void;
   } = $props();
 
   const compareTargets = $derived(phoneme.compareWith.map((id) => findPhoneme(id)));
-
-  let speakingHanzi = $state<string | null>(null);
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-
-  $effect(() => {
-    return () => {
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-    };
-  });
-
-  function playExample(example: PhonemeExample) {
-    if (fallbackTimer) {
-      clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-
-    const started = speakLessonWord(example.hanzi, 'zh', {
-      onEnd: () => {
-        if (speakingHanzi === example.hanzi) speakingHanzi = null;
-      }
-    });
-
-    if (started) {
-      speakingHanzi = example.hanzi;
-      fallbackTimer = setTimeout(() => {
-        if (speakingHanzi === example.hanzi) speakingHanzi = null;
-      }, 2200);
-    }
-  }
 
   const bodyClass = css({
     display: 'flex',
@@ -274,15 +248,16 @@
   </div>
 
   <div>
-    <div class={sectionLabel}>Example words · click to listen</div>
+    <div class={sectionLabel}>Example words · click to speak & animate</div>
     <div class={examplesRow}>
       {#each phoneme.examples as ex (ex.hanzi)}
         {@const playing = speakingHanzi === ex.hanzi}
         <button
           type="button"
           class={`${exampleCardBase} ${playing ? exampleCardPlaying : exampleCardIdle}`}
-          aria-label={`Play pronunciation for ${ex.hanzi} (${ex.pinyin}, ${ex.meaning})`}
-          onclick={() => playExample(ex)}
+          aria-label={`Play pronunciation and mouth animation for ${ex.hanzi} (${ex.pinyin}, ${ex.meaning})`}
+          aria-pressed={playing}
+          onclick={() => onPlayExample(ex)}
         >
           <span class={hanziClass}>{ex.hanzi}</span>
           <div class={exampleMeta}>
