@@ -6,12 +6,14 @@
     pose,
     velumProgress,
     showLabels = true,
-    showAirflow = true
+    showAirflow = true,
+    threeD = false
   }: {
     pose: ArticulationPose;
     velumProgress?: number;
     showLabels?: boolean;
     showAirflow?: boolean;
+    threeD?: boolean;
   } = $props();
 
   const geo = $derived(computeSideView(pose, velumProgress));
@@ -33,9 +35,14 @@
     bg: '#FBF7EE',
     border: '1px solid',
     borderColor: 'line-2',
-    overflow: 'hidden'
+    overflow: 'hidden',
+    transition: 'transform 220ms ease, box-shadow 220ms ease'
   });
 
+  const svg3dClass = css({
+    transform: 'perspective(920px) rotateY(-11deg) rotateX(5deg)',
+    boxShadow: '0 18px 34px rgba(32, 36, 43, 0.18)'
+  });
   const legendRow = css({
     display: 'flex',
     flexWrap: 'wrap',
@@ -102,7 +109,7 @@
 <div class={wrapClass}>
   <svg
     viewBox="0 0 436 340"
-    class={svgClass}
+    class={threeD ? `${svgClass} ${svg3dClass}` : svgClass}
     role="img"
     aria-label="Side cross-section diagram showing tongue, jaw, soft palate, airflow, and vocal cords"
   >
@@ -195,15 +202,24 @@
     <!-- Parametric Tongue -->
     <path
       d={geo.tonguePath}
-      fill="#EB8267"
-      stroke="#9F3A1E"
-      stroke-width="2.3"
+      fill="#D9664A"
+      stroke="#7F2A12"
+      stroke-width="2.8"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+      opacity="0.96"
+    />
+    <!-- Tongue surface highlight -->
+    <path
+      d={geo.tonguePath}
+      fill="none"
+      stroke="rgba(255, 248, 240, 0.55)"
+      stroke-width="1.6"
       stroke-linejoin="round"
       stroke-linecap="round"
     />
     <!-- Subtle tongue highlight curve -->
-    <circle cx={geo.tongueTip.x} cy={geo.tongueTip.y + 4} r="2.2" fill="rgba(255,252,246,0.55)" />
-
+    <circle cx={geo.tongueTip.x} cy={geo.tongueTip.y + 4} r="2.6" fill="rgba(255,252,246,0.75)" />
     <!-- Upper & Lower Teeth -->
     <path
       d={geo.upperToothPath}

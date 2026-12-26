@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SlidersHorizontal, Tag, Wind } from '@lucide/svelte';
+  import { Box, SlidersHorizontal, Tag, Wind } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { BrandHeader, Button, Card } from '$lib/components';
   import {
@@ -25,7 +25,7 @@
   let showLabels = $state(true);
   let showAirflow = $state(true);
   let showControls = $state(true);
-
+  let show3D = $state(false);
   const animatedPose = new AnimatedPose(initialPhoneme.pose);
 
   function selectPhoneme(phoneme: PhonemePreset) {
@@ -203,6 +203,12 @@
           {/snippet}
           Airflow
         </Button>
+        <Button size="sm" fit active={show3D} onclick={() => (show3D = !show3D)}>
+          {#snippet icon()}
+            <Box />
+          {/snippet}
+          3D view
+        </Button>
         <Button size="sm" fit active={showControls} onclick={() => (showControls = !showControls)}>
           {#snippet icon()}
             <SlidersHorizontal />
@@ -223,9 +229,9 @@
                 velumProgress={animatedPose.velumProgress}
                 {showLabels}
                 {showAirflow}
+                threeD={show3D}
               />
             </div>
-
             <div class={viewBlock}>
               <span class={viewHeading}>Front mirror view</span>
               <FrontMouthDiagram pose={animatedPose.current} {showAirflow} />
