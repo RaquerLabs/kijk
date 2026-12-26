@@ -9,38 +9,8 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
-	m "github.com/pocketbase/pocketbase/migrations"
 	"golang.org/x/text/unicode/norm"
 )
-
-func init() {
-	m.Register(func(app core.App) error {
-		if _, err := app.FindCollectionByNameOrId(dictionaryCollection); err == nil {
-			return nil
-		}
-
-		collection := core.NewCollection(core.CollectionTypeBase, dictionaryCollection)
-		collection.Fields.Add(
-			&core.TextField{Name: "lang", Required: true, Max: 8},
-			&core.TextField{Name: "word", Required: true, Max: 64},
-			&core.TextField{Name: "gloss", Required: true, Max: 500},
-			&core.TextField{Name: "pos", Max: 64},
-			&core.TextField{Name: "ipa", Max: 128},
-			&core.TextField{Name: "lemma", Max: 64},
-			&core.TextField{Name: "note", Max: 500},
-			&core.TextField{Name: "also", Max: 2000},
-		)
-		collection.Indexes = []string{dictionaryIndexSQL}
-
-		return app.Save(collection)
-	}, func(app core.App) error {
-		collection, err := app.FindCollectionByNameOrId(dictionaryCollection)
-		if err != nil {
-			return err
-		}
-		return app.Delete(collection)
-	})
-}
 
 func normalizeDictionaryWord(langCode string, raw string) string {
 	s := norm.NFC.String(strings.TrimSpace(raw))

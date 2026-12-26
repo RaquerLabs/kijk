@@ -6,7 +6,7 @@ testdata_dir = "testdata"
 tmp_dir = "be/tmp"
 
 [build]
-args_bin = ["serve", "--http=127.0.0.1:8090", "--dir", "./be/pb_data"]
+args_bin = ["serve", "--dev", "--http=127.0.0.1:8090", "--dir", "./be/pb_data"]
 bin = "./be/tmp/main"
 
 cmd = "cd be && go build -o ./tmp/main ."

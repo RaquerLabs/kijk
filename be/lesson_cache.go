@@ -9,7 +9,6 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
-	m "github.com/pocketbase/pocketbase/migrations"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -22,36 +21,6 @@ type cachedVideoRow struct {
 	Duration      float64        `db:"duration"`
 	CaptionSource string         `db:"captionSource"`
 	LastAccessed  types.DateTime `db:"lastAccessedAt"`
-}
-
-func init() {
-	m.Register(func(app core.App) error {
-		if _, err := app.FindCollectionByNameOrId(cachedLessonCollection); err == nil {
-			return nil
-		}
-
-		collection := core.NewCollection(core.CollectionTypeBase, cachedLessonCollection)
-		collection.Fields.Add(
-			&core.TextField{Name: "videoId", Required: true, Max: 32},
-			&core.TextField{Name: "languageCode", Required: true, Max: 8},
-			&core.TextField{Name: "language", Required: true, Max: 32},
-			&core.TextField{Name: "title", Required: true, Max: 500},
-			&core.TextField{Name: "channel", Max: 500},
-			&core.NumberField{Name: "duration"},
-			&core.TextField{Name: "captionSource", Max: 64},
-			&core.JSONField{Name: "captions", Required: true, MaxSize: maxCaptionBytes},
-			&core.DateField{Name: "lastAccessedAt", Required: true},
-		)
-		collection.Indexes = []string{cachedLessonIndexSQL}
-
-		return app.Save(collection)
-	}, func(app core.App) error {
-		collection, err := app.FindCollectionByNameOrId(cachedLessonCollection)
-		if err != nil {
-			return err
-		}
-		return app.Delete(collection)
-	})
 }
 
 func findCachedLesson(app core.App, videoID string, languageCode string) (*core.Record, error) {

@@ -8,10 +8,23 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/pocketbase/pocketbase/tools/osutils"
+
+	_ "be/pb_migrations"
 )
 
 func main() {
 	app := pocketbase.New()
+
+	// Keep migrations next to pb_data regardless of the working directory (air vs `go run`).
+	migrationsDir := filepath.Join(app.DataDir(), "..", "pb_migrations")
+	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{
+		Dir:          migrationsDir,
+		TemplateLang: migratecmd.TemplateLangGo,
+		// Auto-generate Go migrations on Dashboard schema edits during local development.
+		Automigrate: osutils.IsProbablyGoRun() || app.IsDev(),
+	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/kijk/lesson/{videoId}", handleLessonRequest)
