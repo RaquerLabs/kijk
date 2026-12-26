@@ -131,7 +131,7 @@
 </svelte:head>
 
 <section class={pageClass}>
-  <BrandHeader />
+  <BrandHeader showNav />
 
   <main class={mainClass}>
     <div class={heroClass}>
