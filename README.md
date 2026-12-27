@@ -28,6 +28,17 @@ mise run dict
 | `mise run dict` | Download open-licensed dictionaries and populate `dictionary_entries` in `be/pb_data/data.db` |
 | `mise run test` | Run Go and Vitest unit tests |
 | `mise run check` | Run `go vet`, `go test`, `svelte-check`, and `vitest` |
+| `mise run deploy` | Build and deploy (or replace) Kijk with Docker Compose; auto-seeds dictionary on first run |
+
+## Deploy with Docker Compose
+
+```bash
+# Build and start (or replace) Kijk on http://localhost:8090
+# Automatically runs migrations and seeds the offline en/nl/zh dictionary on first boot
+mise run deploy
+```
+
+Set `KIJK_PORT` in `.env` to change the exposed host port (defaults to `8090`).
 
 ## Default SU login
 

@@ -1,0 +1,20 @@
+services:
+  kijk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kijk:latest
+    restart: unless-stopped
+    ports:
+      - "${KIJK_PORT:-8090}:8090"
+    volumes:
+      - kijk_pb_data:/app/be/pb_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  kijk_pb_data:

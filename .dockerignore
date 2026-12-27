@@ -1,0 +1,16 @@
+.git
+.gitignore
+.agents
+.env
+.env.*
+docs
+be/pb_data
+be/pb_public/*
+!be/pb_public/.gitkeep
+be/tmp
+fe/node_modules
+fe/.svelte-kit
+fe/styled-system
+fe/storybook-static
+scripts/__pycache__
+*.log

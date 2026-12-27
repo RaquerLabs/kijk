@@ -85,3 +85,9 @@ cd fe && pnpm run test
 [tasks.check]
 description = "Run backend vet/tests and frontend typecheck/tests"
 depends = ["be-test", "fe-check"]
+
+[tasks.deploy]
+description = "Build and deploy (or replace) Kijk with Docker Compose (auto-seeds dictionary if empty)"
+run = """
+docker compose up -d --build --force-recreate --remove-orphans --wait
+"""
