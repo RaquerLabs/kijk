@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { css } from 'styled-system/css';
   import { preferredLanguage } from '$lib/language.svelte';
-  import { isLanguageCode, languageLabel, loadPreferredLanguage } from '$lib/languages';
+  import { isLanguageCode, languageLabel } from '$lib/languages';
   import { openHome } from '$lib/navigation';
   import { createStudySession } from '$lib/study/study-session.svelte';
   import {
@@ -39,8 +39,9 @@
 
   const routeVideoId = $derived(page.params.videoId ?? '');
   const requestedLanguageCode = $derived(page.url.searchParams.get('lang'));
+  const hasExplicitLang = $derived(isLanguageCode(requestedLanguageCode));
   const routeLanguageCode = $derived(
-    isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : loadPreferredLanguage()
+    isLanguageCode(requestedLanguageCode) ? requestedLanguageCode : preferredLanguage.current
   );
   const lesson = $derived(session.lesson);
   const selectedToken = $derived(session.selectedToken);
@@ -69,8 +70,9 @@
 
   $effect(() => {
     const videoId = routeVideoId;
-    const languageCode = routeLanguageCode;
     if (!videoId) return;
+    if (!hasExplicitLang && !preferredLanguage.loaded) return;
+    const languageCode = routeLanguageCode;
 
     const routeKey = `${videoId}:${languageCode}`;
     if (routeKey === loadedRouteKey) return;

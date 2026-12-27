@@ -19,8 +19,15 @@ import { MOBILE_BREAKPOINT, TIME_SAVE_INTERVAL_MS, TIME_SAVE_MIN_DELTA_S } from 
 import { createArrowSeekCoalescer } from './arrow-seek';
 import { digitSlotFromEvent, isTypingTarget, spaceBelongsToFocusedControl } from './keyboard';
 import { speakLessonWord } from './speech';
-import { createEmptyStops, loadStudyState, saveStudyState } from './storage';
-import type { PlayerState, StopSlot, StudySession, StudyView, WordCardPosition } from './types';
+import { createEmptyStops, createEmptyStudyState, loadStudyState, saveStudyState } from './storage';
+import type {
+  PlayerState,
+  StopSlot,
+  StoredStudyState,
+  StudySession,
+  StudyView,
+  WordCardPosition
+} from './types';
 import { computeWordCardPosition } from './word-card-position';
 
 export type { StudySession } from './types';
@@ -60,6 +67,7 @@ export function createStudySession(view: StudyView): StudySession {
   let suppressScrollOnce = false;
   let suppressCardCloseOnPlay = false;
   let enterRequested = false;
+  let pendingStudyState: StoredStudyState = createEmptyStudyState();
   let activeVideoId = '';
   let activeLanguageCode = '';
   let rafId: number | undefined;
@@ -117,12 +125,18 @@ export function createStudySession(view: StudyView): StudySession {
   async function fetchHydratedLesson(
     nextLesson: Lesson,
     generation: number
-  ): Promise<Record<string, DictionaryEntry> | null> {
-    const entries = await fetchLessonDictionary(nextLesson);
+  ): Promise<{
+    entries: Record<string, DictionaryEntry>;
+    storedState: StoredStudyState;
+  } | null> {
+    const [entries, storedState] = await Promise.all([
+      fetchLessonDictionary(nextLesson),
+      loadStudyState(nextLesson.videoId, nextLesson.languageCode, nextLesson.duration)
+    ]);
     if (generation !== loadGeneration) return null;
 
     applyLessonDictionary(nextLesson, entries);
-    return entries;
+    return { entries, storedState };
   }
 
   function handleLoadFailure(error: unknown, generation: number) {
@@ -137,8 +151,8 @@ export function createStudySession(view: StudyView): StudySession {
       if (generation !== loadGeneration) return;
 
       if (cachedLesson) {
-        const entries = await fetchHydratedLesson(cachedLesson, generation);
-        if (entries) beginStudy(cachedLesson, entries);
+        const hydrated = await fetchHydratedLesson(cachedLesson, generation);
+        if (hydrated) beginStudy(cachedLesson, hydrated.entries, hydrated.storedState);
         return;
       }
 
@@ -154,13 +168,14 @@ export function createStudySession(view: StudyView): StudySession {
       const result = await fetchLesson(videoId, languageCode);
       if (generation !== loadGeneration) return;
 
-      const entries = await fetchHydratedLesson(result, generation);
-      if (!entries) return;
+      const hydrated = await fetchHydratedLesson(result, generation);
+      if (!hydrated) return;
 
       lesson = result;
-      lessonDictionary = entries;
+      lessonDictionary = hydrated.entries;
+      pendingStudyState = hydrated.storedState;
       loading = true;
-      if (enterRequested) beginStudy(result, entries);
+      if (enterRequested) beginStudy(result, hydrated.entries, hydrated.storedState);
     } catch (error) {
       handleLoadFailure(error, generation);
     }
@@ -210,7 +225,7 @@ export function createStudySession(view: StudyView): StudySession {
     if (!lesson || !activeVideoId || !activeLanguageCode) return;
 
     const time = timeOverride ?? currentTime;
-    saveStudyState(
+    void saveStudyState(
       activeVideoId,
       activeLanguageCode,
       {
@@ -248,10 +263,9 @@ export function createStudySession(view: StudyView): StudySession {
 
   function beginStudy(
     readyLesson: Lesson | null = lesson,
-    readyDictionary: Record<string, DictionaryEntry> = lessonDictionary
+    readyDictionary: Record<string, DictionaryEntry> = lessonDictionary,
+    stored: StoredStudyState = pendingStudyState
   ) {
-    const stored = loadStudyState(activeVideoId, activeLanguageCode, readyLesson?.duration ?? 0);
-
     enterRequested = false;
     closeCard();
     wordsModalOpen = false;

@@ -16,8 +16,6 @@ export const LANGUAGES: LanguageOption[] = [
   { code: 'en', label: 'English', flag: '🇬🇧' }
 ];
 
-const PREFERENCE_KEY = 'kijk.language';
-
 export function isLanguageCode(value: string | null | undefined): value is LanguageCode {
   if (value === null || value === undefined) return false;
   return (LANGUAGE_CODES as readonly string[]).includes(value);
@@ -27,24 +25,31 @@ export function languageLabel(code: string): string {
   return LANGUAGES.find((language) => language.code === code)?.label ?? code;
 }
 
-export function savePreferredLanguage(code: LanguageCode) {
+export async function fetchPreferredLanguage(signal?: AbortSignal): Promise<LanguageCode> {
+  if (typeof fetch !== 'function') return DEFAULT_LANGUAGE_CODE;
+
   try {
-    localStorage.setItem(PREFERENCE_KEY, code);
+    const response = await fetch('/api/kijk/preferences', { signal });
+    if (!response.ok) return DEFAULT_LANGUAGE_CODE;
+
+    const payload = (await response.json()) as { languageCode?: string };
+    return isLanguageCode(payload.languageCode) ? payload.languageCode : DEFAULT_LANGUAGE_CODE;
   } catch {
-    // Storage can be unavailable in private browsing; the in-memory selection still works.
+    return DEFAULT_LANGUAGE_CODE;
   }
 }
 
-export function loadPreferredLanguage(): LanguageCode {
-  let stored: string | null = null;
+export async function savePreferredLanguage(code: LanguageCode): Promise<void> {
+  if (typeof fetch !== 'function') return;
+
   try {
-    stored = localStorage.getItem(PREFERENCE_KEY);
+    await fetch('/api/kijk/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ languageCode: code }),
+      keepalive: true
+    });
   } catch {
-    // Fall through to the default when storage is unavailable.
+    // Ignore transient network errors; in-memory state stays updated.
   }
-
-  if (isLanguageCode(stored)) return stored;
-
-  savePreferredLanguage(DEFAULT_LANGUAGE_CODE);
-  return DEFAULT_LANGUAGE_CODE;
 }

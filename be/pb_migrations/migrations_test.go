@@ -21,7 +21,14 @@ func TestMigrationsUpAndDown(t *testing.T) {
 		t.Fatalf("migrate up: %v", err)
 	}
 
-	for _, name := range []string{cachedLessonsCollection, dictionaryEntriesCollection} {
+	collections := []string{
+		cachedLessonsCollection,
+		dictionaryEntriesCollection,
+		appPreferencesCollection,
+		studyStatesCollection,
+	}
+
+	for _, name := range collections {
 		collection, err := app.FindCollectionByNameOrId(name)
 		if err != nil {
 			t.Fatalf("expected collection %q to exist: %v", name, err)
@@ -35,11 +42,11 @@ func TestMigrationsUpAndDown(t *testing.T) {
 		}
 	}
 
-	if _, err := runner.Down(2); err != nil {
+	if _, err := runner.Down(len(collections)); err != nil {
 		t.Fatalf("migrate down: %v", err)
 	}
 
-	for _, name := range []string{cachedLessonsCollection, dictionaryEntriesCollection} {
+	for _, name := range collections {
 		if _, err := app.FindCollectionByNameOrId(name); err == nil {
 			t.Fatalf("expected collection %q to be deleted after migrate down", name)
 		}

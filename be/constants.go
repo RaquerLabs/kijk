@@ -20,6 +20,12 @@ const (
 	dictionaryQueryChunk      = 400
 	maxDictionaryRequestBytes = 1 << 20
 	maxChineseSubstrRunes     = 4
+
+	appPreferencesCollection  = "app_preferences"
+	preferredLanguagePrefKey  = "preferred_language"
+	studyStatesCollection     = "study_states"
+	maxStudyStops             = 10
+	maxStudyStateRequestBytes = 1 << 20
 )
 
 var (

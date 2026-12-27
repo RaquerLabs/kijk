@@ -29,6 +29,10 @@ func main() {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/kijk/lesson/{videoId}", handleLessonRequest)
 		se.Router.GET("/api/kijk/videos", handleCachedVideosRequest)
+		se.Router.GET("/api/kijk/preferences", handleGetPreferencesRequest)
+		se.Router.PUT("/api/kijk/preferences", handlePutPreferencesRequest)
+		se.Router.GET("/api/kijk/study/{videoId}", handleGetStudyStateRequest)
+		se.Router.PUT("/api/kijk/study/{videoId}", handlePutStudyStateRequest)
 		se.Router.POST("/api/kijk/dictionary/{lang}", handleDictionaryBatchRequest)
 		se.Router.GET("/api/kijk/dictionary/{lang}/{word}", handleDictionaryWordRequest)
 

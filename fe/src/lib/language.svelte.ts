@@ -1,19 +1,52 @@
-import { loadPreferredLanguage, savePreferredLanguage, type LanguageCode } from './languages';
+import {
+  DEFAULT_LANGUAGE_CODE,
+  fetchPreferredLanguage,
+  savePreferredLanguage,
+  type LanguageCode
+} from './languages';
 
 /**
- * Shared reactive preferred language state kept in sync with localStorage
- * across the header, home page, video lessons, and speak lab.
+ * Shared reactive preferred language state persisted in the PocketBase database
+ * via `/api/kijk/preferences`.
  */
 class PreferredLanguageStore {
-  #current = $state<LanguageCode>(loadPreferredLanguage());
+  #current = $state<LanguageCode>(DEFAULT_LANGUAGE_CODE);
+  #loaded = $state(false);
+  #dirty = false;
+  #loadPromise: Promise<LanguageCode> | null = null;
 
   get current(): LanguageCode {
     return this.#current;
   }
 
+  get loaded(): boolean {
+    return this.#loaded;
+  }
+
+  load(): Promise<LanguageCode> {
+    if (this.#loaded) return Promise.resolve(this.#current);
+    if (this.#loadPromise) return this.#loadPromise;
+
+    this.#loadPromise = fetchPreferredLanguage()
+      .then((code) => {
+        if (!this.#dirty) {
+          this.#current = code;
+        }
+        this.#loaded = true;
+        return this.#current;
+      })
+      .finally(() => {
+        this.#loadPromise = null;
+      });
+
+    return this.#loadPromise;
+  }
+
   set(code: LanguageCode): void {
+    this.#dirty = true;
+    this.#loaded = true;
     this.#current = code;
-    savePreferredLanguage(code);
+    void savePreferredLanguage(code);
   }
 }
 

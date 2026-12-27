@@ -1,45 +1,54 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { createEmptyStops, loadStudyState, saveStudyState, studyStorageKey } from './storage';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createEmptyStops,
+  loadStudyState,
+  parseStudyState,
+  saveStudyState,
+  studyStateUrl
+} from './storage';
 
-function createMemoryStorage(): Storage {
-  const store = new Map<string, string>();
-  return {
-    get length() {
-      return store.size;
-    },
-    clear() {
-      store.clear();
-    },
-    getItem(key: string) {
-      return store.get(key) ?? null;
-    },
-    key(index: number) {
-      return [...store.keys()][index] ?? null;
-    },
-    removeItem(key: string) {
-      store.delete(key);
-    },
-    setItem(key: string, value: string) {
-      store.set(key, value);
-    }
-  };
-}
+describe('study database persistence', () => {
+  let db: Map<string, string>;
 
-describe('study localStorage persistence', () => {
   beforeEach(() => {
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: createMemoryStorage(),
-      configurable: true
-    });
+    db = new Map<string, string>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+
+        if (method === 'PUT') {
+          const body = typeof init?.body === 'string' ? init.body : '';
+          db.set(url, body);
+          return new Response(body, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+
+        const stored =
+          db.get(url) ??
+          JSON.stringify({ savedWords: [], stops: createEmptyStops(), currentTime: 0 });
+        return new Response(stored, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      })
+    );
   });
 
-  it('saves and reloads saved words, sparse stop slots, and stopped video time', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('saves and reloads saved words, sparse stop slots, and stopped video time via the API', async () => {
     const stops = createEmptyStops();
     stops[1] = 4.25;
     stops[4] = 18.7564;
 
-    saveStudyState(
-      'abc123',
+    await saveStudyState(
+      'abc12345678',
       'nl',
       {
         savedWords: [{ key: 'hallo', word: 'hallo', gloss: 'hello' }],
@@ -49,23 +58,28 @@ describe('study localStorage persistence', () => {
       120
     );
 
+    expect(fetch).toHaveBeenCalledWith(
+      studyStateUrl('abc12345678', 'nl'),
+      expect.objectContaining({ method: 'PUT', keepalive: true })
+    );
+
     const expectedStops = createEmptyStops();
     expectedStops[1] = 4.25;
     expectedStops[4] = 18.756;
 
-    expect(loadStudyState('abc123', 'nl', 120)).toEqual({
+    await expect(loadStudyState('abc12345678', 'nl', 120)).resolves.toEqual({
       savedWords: [{ key: 'hallo', word: 'hallo', gloss: 'hello' }],
       stops: expectedStops,
       currentTime: 32.123
     });
   });
 
-  it('isolates state per video and language', () => {
+  it('isolates state per video and language', async () => {
     const stops = createEmptyStops();
     stops[1] = 10;
 
-    saveStudyState(
-      'videoA',
+    await saveStudyState(
+      'videoA12345',
       'nl',
       {
         savedWords: [{ key: 'hoi', word: 'hoi', gloss: 'hi' }],
@@ -75,54 +89,34 @@ describe('study localStorage persistence', () => {
       100
     );
 
-    expect(loadStudyState('videoB', 'nl', 100)).toEqual({
+    await expect(loadStudyState('videoB12345', 'nl', 100)).resolves.toEqual({
       savedWords: [],
       stops: createEmptyStops(),
       currentTime: 0
     });
-    expect(loadStudyState('videoA', 'en', 100)).toEqual({
+    await expect(loadStudyState('videoA12345', 'en', 100)).resolves.toEqual({
       savedWords: [],
       stops: createEmptyStops(),
       currentTime: 0
     });
   });
 
-  it('removes the key when all persisted fields are empty/default', () => {
-    const stops = createEmptyStops();
-    stops[1] = 5;
+  it('falls back to empty state when the server responds with an error or invalid JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{not-json', { status: 200 }))
+    );
 
-    saveStudyState(
-      'abc123',
-      'nl',
+    await expect(loadStudyState('bad12345678', 'nl', 60)).resolves.toEqual({
+      savedWords: [],
+      stops: createEmptyStops(),
+      currentTime: 0
+    });
+  });
+
+  it('sanitizes duplicates, invalid entries, out-of-range timestamps, and excess stops', () => {
+    const loaded = parseStudyState(
       {
-        savedWords: [{ key: 'hallo', word: 'hallo', gloss: 'hello' }],
-        stops,
-        currentTime: 12
-      },
-      100
-    );
-    expect(localStorage.getItem(studyStorageKey('abc123', 'nl'))).not.toBeNull();
-
-    saveStudyState(
-      'abc123',
-      'nl',
-      { savedWords: [], stops: createEmptyStops(), currentTime: 0 },
-      100
-    );
-    expect(localStorage.getItem(studyStorageKey('abc123', 'nl'))).toBeNull();
-  });
-
-  it('sanitizes corrupt JSON, duplicates, out-of-range timestamps, and excess stops', () => {
-    localStorage.setItem(studyStorageKey('bad', 'nl'), '{not-json');
-    expect(loadStudyState('bad', 'nl', 60)).toEqual({
-      savedWords: [],
-      stops: createEmptyStops(),
-      currentTime: 0
-    });
-
-    localStorage.setItem(
-      studyStorageKey('clamped', 'nl'),
-      JSON.stringify({
         savedWords: [
           { key: 'a', word: 'a', gloss: 'one' },
           { key: 'a', word: 'a', gloss: 'duplicate' },
@@ -131,10 +125,10 @@ describe('study localStorage persistence', () => {
         ],
         stops: [-5, 10, 999, null, 2, 3, 4, 5, 6, 7, 8, 9],
         currentTime: 500
-      })
+      },
+      60
     );
 
-    const loaded = loadStudyState('clamped', 'nl', 60);
     expect(loaded.savedWords).toEqual([{ key: 'a', word: 'a', gloss: 'one' }]);
     expect(loaded.stops).toEqual([null, 10, 60, null, 2, 3, 4, 5, 6, 7]);
     expect(loaded.currentTime).toBe(60);
