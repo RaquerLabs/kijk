@@ -89,5 +89,5 @@ depends = ["be-test", "fe-check"]
 [tasks.deploy]
 description = "Build and deploy (or replace) Kijk with Docker Compose (auto-seeds dictionary if empty)"
 run = """
-docker compose up -d --build --force-recreate --remove-orphans --wait
+docker compose up -d --build --force-recreate --remove-orphans --wait && docker image prune -f
 """
