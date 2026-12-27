@@ -34,7 +34,7 @@ RUN apk add --no-cache ca-certificates curl python3 \
   && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
   && chmod a+rx /usr/local/bin/yt-dlp
 
-RUN adduser -S -D -H -u 10001 kijk
+RUN addgroup -S -g 10001 kijk && adduser -S -D -H -u 10001 -G kijk kijk
 
 WORKDIR /app
 
