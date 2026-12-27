@@ -18,6 +18,23 @@ export type {
   Vec3
 } from './mouth-3d';
 export {
+  buildToneSvgPath,
+  chaoLevelToHz,
+  findTone,
+  MANDARIN_TONES,
+  playTonePitchHum,
+  sampleTonePitchLevel,
+  stopTonePitchHum,
+  TONE_MINIMAL_PAIRS
+} from './tones';
+export type {
+  ToneContourPoint,
+  ToneMinimalPairItem,
+  ToneMinimalPairSet,
+  ToneNumber,
+  TonePreset
+} from './tones';
+export {
   buildWordAnimationPlan,
   poseToBlendChannels,
   sampleMonotoneCubic,

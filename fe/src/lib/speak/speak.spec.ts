@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildToneSvgPath,
   buildWordAnimationPlan,
+  chaoLevelToHz,
   computeAirflow3D,
   computeMouth3DSpine,
   dentalArchPoint,
   findPhoneme,
   MANDARIN_PHONEMES,
+  MANDARIN_TONES,
   palateCeiling3D,
   PHONEME_GROUPS,
   rotateAroundJawPivot,
   sampleMonotoneCubic,
+  sampleTonePitchLevel,
   sampleWordTrajectory,
   splitPinyinSyllables,
   stripPinyinTones,
+  TONE_MINIMAL_PAIRS,
   type ArticulationPose
 } from './index';
 
@@ -84,6 +89,18 @@ describe('Mandarin phoneme presets', () => {
 
     expect(findPhoneme('y').pose.tongueBodyX).toBeLessThan(0.2);
     expect(findPhoneme('w').pose.lipRounding).toBeGreaterThan(0.85);
+
+    const er = findPhoneme('er');
+    expect(er.pose.voiced).toBe(true);
+    expect(er.pose.tongueTipX).toBeGreaterThan(0.75);
+    expect(er.pose.airflow).toBe('smooth');
+
+    const retroI = findPhoneme('retroflex_i');
+    const alvI = findPhoneme('alveolar_i');
+    expect(retroI.pose.voiced).toBe(true);
+    expect(retroI.pose.tongueTipX).toBeGreaterThan(0.7);
+    expect(alvI.pose.voiced).toBe(true);
+    expect(alvI.pose.tongueTipX).toBeLessThan(0.25);
   });
 });
 
@@ -255,6 +272,53 @@ describe('Mandarin word speaking animation', () => {
         plan.keyframes[plan.keyframes.length - 1].pose.jawOpen,
         3
       );
+    }
+  });
+});
+
+describe('Mandarin four tones trainer', () => {
+  it('models accurate Chao 1..5 pitch contours, frequencies, and NaN-free SVG paths', () => {
+    expect(MANDARIN_TONES.map((t) => t.tone)).toEqual([1, 2, 3, 4, 5]);
+
+    // Tone 1: high and flat (~5)
+    expect(sampleTonePitchLevel(1, 0)).toBeGreaterThan(4.7);
+    expect(sampleTonePitchLevel(1, 0.5)).toBeGreaterThan(4.8);
+    expect(sampleTonePitchLevel(1, 1)).toBeGreaterThan(4.7);
+
+    // Tone 2: rising (mid -> high)
+    expect(sampleTonePitchLevel(2, 1)).toBeGreaterThan(sampleTonePitchLevel(2, 0) + 1.5);
+
+    // Tone 3: dipping low near middle, then rising
+    const t3Start = sampleTonePitchLevel(3, 0);
+    const t3Mid = sampleTonePitchLevel(3, 0.4);
+    const t3End = sampleTonePitchLevel(3, 1);
+    expect(t3Mid).toBeLessThan(1.4);
+    expect(t3Mid).toBeLessThan(t3Start);
+    expect(t3End).toBeGreaterThan(t3Mid + 1.5);
+
+    // Tone 4: sharp falling (high -> low)
+    expect(sampleTonePitchLevel(4, 0)).toBeGreaterThan(4.8);
+    expect(sampleTonePitchLevel(4, 1)).toBeLessThan(1.2);
+
+    // Frequency increases monotonically with pitch level
+    expect(chaoLevelToHz(5)).toBeGreaterThan(chaoLevelToHz(3));
+    expect(chaoLevelToHz(3)).toBeGreaterThan(chaoLevelToHz(1));
+
+    const box = { left: 46, right: 392, top: 18, bottom: 130 };
+    for (const t of MANDARIN_TONES) {
+      const path = buildToneSvgPath(t.tone, box);
+      expect(path).not.toContain('NaN');
+      expect(path.startsWith('M ')).toBe(true);
+    }
+  });
+
+  it('builds valid word animations for every tone minimal-pair syllable', () => {
+    for (const set of TONE_MINIMAL_PAIRS) {
+      expect(set.items.length).toBeGreaterThanOrEqual(4);
+      for (const item of set.items) {
+        const plan = buildWordAnimationPlan(item.hanzi, item.pinyin);
+        expect(plan.keyframes.length).toBeGreaterThanOrEqual(2);
+      }
     }
   });
 });

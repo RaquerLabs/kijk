@@ -45,8 +45,14 @@ export async function fetchCachedLesson(
   return payload ? buildLesson(payload) : null;
 }
 
-export async function fetchCachedVideos(signal?: AbortSignal): Promise<CachedVideo[]> {
-  const payload = await requestJSON<{ videos: CachedVideo[] }>('/api/kijk/videos', { signal });
+export async function fetchCachedVideos(
+  languageCode?: string,
+  signal?: AbortSignal
+): Promise<CachedVideo[]> {
+  const url = languageCode
+    ? `/api/kijk/videos?${new URLSearchParams({ lang: languageCode })}`
+    : '/api/kijk/videos';
+  const payload = await requestJSON<{ videos: CachedVideo[] }>(url, { signal });
   return payload?.videos ?? [];
 }
 

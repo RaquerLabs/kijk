@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/dbx"
@@ -85,10 +86,10 @@ func saveCachedLesson(app core.App, lesson lessonResponse) error {
 	return app.Save(record)
 }
 
-func queryCachedVideoSummaries(ctx context.Context, db dbx.Builder) ([]cachedVideoSummary, error) {
+func queryCachedVideoSummaries(ctx context.Context, db dbx.Builder, languageCode string) ([]cachedVideoSummary, error) {
 	// Project only summary columns so listing cached videos never loads multi-MB caption blobs.
 	var rows []cachedVideoRow
-	err := db.Select(
+	q := db.Select(
 		"videoId",
 		"languageCode",
 		"language",
@@ -97,9 +98,13 @@ func queryCachedVideoSummaries(ctx context.Context, db dbx.Builder) ([]cachedVid
 		"duration",
 		"captionSource",
 		"lastAccessedAt",
-	).
-		From(cachedLessonCollection).
-		OrderBy("lastAccessedAt DESC").
+	).From(cachedLessonCollection)
+
+	if languageCode != "" {
+		q = q.Where(dbx.HashExp{"languageCode": languageCode})
+	}
+
+	err := q.OrderBy("lastAccessedAt DESC").
 		WithContext(ctx).
 		All(&rows)
 	if err != nil {
@@ -123,7 +128,8 @@ func queryCachedVideoSummaries(ctx context.Context, db dbx.Builder) ([]cachedVid
 }
 
 func handleCachedVideosRequest(e *core.RequestEvent) error {
-	videos, err := queryCachedVideoSummaries(e.Request.Context(), e.App.DB())
+	languageCode := strings.TrimSpace(e.Request.URL.Query().Get("lang"))
+	videos, err := queryCachedVideoSummaries(e.Request.Context(), e.App.DB(), languageCode)
 	if err != nil {
 		return writeAPIError(e, http.StatusInternalServerError, "Could not read the cached videos.")
 	}

@@ -2,12 +2,8 @@
   import { onDestroy, untrack } from 'svelte';
   import { page } from '$app/state';
   import { css } from 'styled-system/css';
-  import {
-    isLanguageCode,
-    languageLabel,
-    loadPreferredLanguage,
-    savePreferredLanguage
-  } from '$lib/languages';
+  import { preferredLanguage } from '$lib/language.svelte';
+  import { isLanguageCode, languageLabel, loadPreferredLanguage } from '$lib/languages';
   import { openHome } from '$lib/navigation';
   import { createStudySession } from '$lib/study/study-session.svelte';
   import {
@@ -83,7 +79,7 @@
     untrack(() => {
       helpOpen = false;
       vocabOpen = false;
-      savePreferredLanguage(languageCode);
+      preferredLanguage.set(languageCode);
       session.startLoading(videoId, languageCode);
     });
   });

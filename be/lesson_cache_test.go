@@ -37,7 +37,7 @@ func TestQueryCachedVideoSummariesOrdersByLastAccessedWithoutCaptions(t *testing
 		t.Fatalf("seed cached_lessons: %v", err)
 	}
 
-	got, err := queryCachedVideoSummaries(context.Background(), db)
+	got, err := queryCachedVideoSummaries(context.Background(), db, "")
 	if err != nil {
 		t.Fatalf("queryCachedVideoSummaries: %v", err)
 	}
@@ -49,5 +49,29 @@ func TestQueryCachedVideoSummariesOrdersByLastAccessedWithoutCaptions(t *testing
 	}
 	if got[0].LastAccessed != "2026-12-25T03:30:00Z" {
 		t.Fatalf("expected RFC3339 lastAccessedAt, got %q", got[0].LastAccessed)
+	}
+
+	gotZh, err := queryCachedVideoSummaries(context.Background(), db, "zh")
+	if err != nil {
+		t.Fatalf("queryCachedVideoSummaries(zh): %v", err)
+	}
+	if len(gotZh) != 1 || gotZh[0].VideoID != "newer123456" {
+		t.Fatalf("expected only zh video, got %+v", gotZh)
+	}
+
+	gotNl, err := queryCachedVideoSummaries(context.Background(), db, "nl")
+	if err != nil {
+		t.Fatalf("queryCachedVideoSummaries(nl): %v", err)
+	}
+	if len(gotNl) != 1 || gotNl[0].VideoID != "older123456" {
+		t.Fatalf("expected only nl video, got %+v", gotNl)
+	}
+
+	gotEn, err := queryCachedVideoSummaries(context.Background(), db, "en")
+	if err != nil {
+		t.Fatalf("queryCachedVideoSummaries(en): %v", err)
+	}
+	if len(gotEn) != 0 {
+		t.Fatalf("expected 0 en videos, got %+v", gotEn)
 	}
 }

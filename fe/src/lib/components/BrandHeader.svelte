@@ -1,14 +1,26 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { css } from 'styled-system/css';
+  import { preferredLanguage } from '$lib/language.svelte';
+  import type { LanguageCode } from '$lib/languages';
   import Brand from './Brand.svelte';
+  import LanguagePicker from './LanguagePicker.svelte';
 
   let { showNav = false }: { showNav?: boolean } = $props();
 
   const pathname = $derived(page.url.pathname);
   const isSpeak = $derived(pathname === resolve('/speak'));
   const isHome = $derived(pathname === resolve('/'));
+  const speakEnabled = $derived(preferredLanguage.current === 'zh');
+
+  function handleLanguageChange(code: LanguageCode) {
+    preferredLanguage.set(code);
+    if (isSpeak && code !== 'zh') {
+      void goto(resolve('/'));
+    }
+  }
 
   const navClass = css({
     display: 'inline-flex',
@@ -47,6 +59,14 @@
       color: 'white'
     }
   });
+
+  const navLinkDisabled = css({
+    border: 'none',
+    bg: 'transparent',
+    color: 'muted',
+    opacity: 0.5,
+    cursor: 'not-allowed'
+  });
 </script>
 
 <header
@@ -54,14 +74,15 @@
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '18px',
+    flexWrap: 'wrap',
+    gap: '14px',
     width: 'full',
     p: '20px 32px',
     minH: '68px',
     _mobile: {
       p: '15px 16px',
       minH: '60px',
-      gap: '12px'
+      gap: '10px'
     }
   })}
 >
@@ -88,13 +109,27 @@
       >
         Watch
       </a>
-      <a
-        href={resolve('/speak')}
-        class={`${navLinkBase} ${isSpeak ? navLinkActive : navLinkIdle}`}
-        aria-current={isSpeak ? 'page' : undefined}
-      >
-        Speak
-      </a>
+      {#if speakEnabled}
+        <a
+          href={resolve('/speak')}
+          class={`${navLinkBase} ${isSpeak ? navLinkActive : navLinkIdle}`}
+          aria-current={isSpeak ? 'page' : undefined}
+        >
+          Speak
+        </a>
+      {:else}
+        <button
+          type="button"
+          class={`${navLinkBase} ${navLinkDisabled}`}
+          disabled
+          aria-disabled="true"
+          title="Speak is currently available for Chinese only"
+        >
+          Speak
+        </button>
+      {/if}
     </nav>
+
+    <LanguagePicker value={preferredLanguage.current} onChange={handleLanguageChange} />
   {/if}
 </header>

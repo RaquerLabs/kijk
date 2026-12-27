@@ -1702,9 +1702,10 @@ export class Mouth3DRig {
   }
 
   /**
-   * Animate airflow beads, vocal fold pulse, and contact ring at 60fps.
+   * Animate airflow beads, vocal fold pulse (modulated by live tone pitch when active),
+   * and contact ring at 60fps.
    */
-  tick(elapsedSeconds: number, reducedMotion: boolean): void {
+  tick(elapsedSeconds: number, reducedMotion: boolean, pitchLevel?: number | null): void {
     this.lastElapsed = elapsedSeconds;
     if (reducedMotion) return;
 
@@ -1713,15 +1714,22 @@ export class Mouth3DRig {
       p.mesh.position.copy(p.curve.getPoint(t));
     }
 
-    if (this.lastPose?.voiced) {
-      const pulse = 1 + Math.sin(elapsedSeconds * 7.5) * 0.15;
+    if (this.lastPose?.voiced || (pitchLevel !== null && pitchLevel !== undefined)) {
+      // Scale vocal-fold vibration rate & tension subtly with Chao pitch height (1 = low, 5 = high)
+      const normPitch =
+        pitchLevel !== null && pitchLevel !== undefined ? clamp((pitchLevel - 1) / 4, 0, 1) : 0.5;
+      const pulseFreq = lerp(5.5, 11.5, normPitch);
+      const vibFreq = lerp(22, 54, normPitch);
+      const pulse = 1 + Math.sin(elapsedSeconds * pulseFreq) * lerp(0.11, 0.22, normPitch);
       this.vocalGlowMesh.scale.setScalar(pulse);
-      const jitter = Math.sin(elapsedSeconds * 34) * 0.014;
+
+      const jitter = Math.sin(elapsedSeconds * vibFreq) * lerp(0.018, 0.011, normPitch);
+      const gap = lerp(0.095, 0.068, normPitch); // tighter glottis at higher pitch!
       if (this.vocalFoldMeshes[0]) {
-        this.vocalFoldMeshes[0].position.y = MOUTH_3D.larynxPos.y - 0.08 + jitter;
+        this.vocalFoldMeshes[0].position.y = MOUTH_3D.larynxPos.y - gap + jitter;
       }
       if (this.vocalFoldMeshes[1]) {
-        this.vocalFoldMeshes[1].position.y = MOUTH_3D.larynxPos.y + 0.08 - jitter;
+        this.vocalFoldMeshes[1].position.y = MOUTH_3D.larynxPos.y + gap - jitter;
       }
     }
 

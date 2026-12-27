@@ -203,7 +203,7 @@ export function stripPinyinTones(pinyin: string): string {
 
 /**
  * Internal vowel allophones not listed as top-level presets in MANDARIN_PHONEMES
- * (mid-front [ɛ], central schwa [ə], and Mandarin apical vowels for zhi/zi).
+ * (mid-front [ɛ] and central schwa [ə]).
  */
 const EXTRA_SEGMENT_POSES: Record<string, ArticulationPose> = {
   // Mid-front vowel [ɛ] as in ie / üe / ian
@@ -219,7 +219,7 @@ const EXTRA_SEGMENT_POSES: Record<string, ArticulationPose> = {
     voiced: true,
     airflow: 'smooth'
   },
-  // Central schwa [ə] as in en / eng
+  // Central schwa [ə] as in en / eng / er onset
   uh: {
     jawOpen: 0.4,
     lipRounding: -0.05,
@@ -228,32 +228,6 @@ const EXTRA_SEGMENT_POSES: Record<string, ArticulationPose> = {
     tongueTipY: 0.2,
     tongueBodyX: 0.54,
     tongueBodyY: 0.46,
-    velumOpen: false,
-    voiced: true,
-    airflow: 'smooth'
-  },
-  // Retroflex apical vowel [ʅ] in zhi / chi / shi / ri
-  retroflex_i: {
-    jawOpen: 0.28,
-    lipRounding: 0.26,
-    lipClosure: 'open',
-    tongueTipX: 0.8,
-    tongueTipY: 0.72,
-    tongueBodyX: 0.6,
-    tongueBodyY: 0.5,
-    velumOpen: false,
-    voiced: true,
-    airflow: 'smooth'
-  },
-  // Alveolar apical vowel [ɿ] in zi / ci / si
-  alveolar_i: {
-    jawOpen: 0.2,
-    lipRounding: -0.32,
-    lipClosure: 'open',
-    tongueTipX: 0.16,
-    tongueTipY: 0.72,
-    tongueBodyX: 0.34,
-    tongueBodyY: 0.42,
     velumOpen: false,
     voiced: true,
     airflow: 'smooth'
@@ -351,7 +325,7 @@ function decomposeFinal(finalStr: string, initial: string): RawSegment[] {
     case 'er':
       return [
         { id: 'uh', label: 'e', kind: 'vowel' },
-        { id: 'r', label: 'r', kind: 'coda' }
+        { id: 'er', label: '-r', kind: 'coda' }
       ];
     case 'ai':
       return [

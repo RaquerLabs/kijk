@@ -1,31 +1,20 @@
 <script lang="ts">
   import { css } from 'styled-system/css';
   import { BrandHeader } from '$lib/components';
-  import { CachedVideosDialog, Features, LanguagePicker, StartForm } from '$lib/components/home';
-  import {
-    DEFAULT_LANGUAGE_CODE,
-    isLanguageCode,
-    loadPreferredLanguage,
-    savePreferredLanguage,
-    type LanguageCode
-  } from '$lib/languages';
+  import { CachedVideosDialog, Features, StartForm } from '$lib/components/home';
+  import { preferredLanguage } from '$lib/language.svelte';
+  import { DEFAULT_LANGUAGE_CODE, isLanguageCode } from '$lib/languages';
   import type { CachedVideo } from '$lib/lesson';
   import { openLesson } from '$lib/navigation';
 
-  let language = $state<LanguageCode>(loadPreferredLanguage());
   let cachedVideosOpen = $state(false);
-
-  function selectLanguage(code: LanguageCode) {
-    language = code;
-    savePreferredLanguage(code);
-  }
 
   function openCachedVideo(video: CachedVideo) {
     cachedVideosOpen = false;
     const videoLanguage = isLanguageCode(video.languageCode)
       ? video.languageCode
       : DEFAULT_LANGUAGE_CODE;
-    selectLanguage(videoLanguage);
+    preferredLanguage.set(videoLanguage);
     openLesson(video.videoId, videoLanguage);
   }
 
@@ -149,10 +138,8 @@
         — the meaning is right there, in this sentence.
       </p>
 
-      <LanguagePicker value={language} onChange={selectLanguage} />
-
       <StartForm
-        onStart={(videoId) => openLesson(videoId, language)}
+        onStart={(videoId) => openLesson(videoId, preferredLanguage.current)}
         onOpenCached={() => (cachedVideosOpen = true)}
       />
     </div>
@@ -162,5 +149,9 @@
 </section>
 
 {#if cachedVideosOpen}
-  <CachedVideosDialog onClose={() => (cachedVideosOpen = false)} onSelect={openCachedVideo} />
+  <CachedVideosDialog
+    language={preferredLanguage.current}
+    onClose={() => (cachedVideosOpen = false)}
+    onSelect={openCachedVideo}
+  />
 {/if}

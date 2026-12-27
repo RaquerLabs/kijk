@@ -4,7 +4,7 @@ export const PHONEME_GROUPS: PhonemeGroup[] = [
   {
     id: 'vowels',
     label: 'Vowels',
-    hint: 'Open mouth shapes — watch tongue height and lip rounding'
+    hint: 'Open mouth shapes, er, and the buzzing -i after zh/z'
   },
   {
     id: 'stops',
@@ -186,6 +186,84 @@ export const MANDARIN_PHONEMES: PhonemePreset[] = [
       tongueTipY: 0.25,
       tongueBodyX: 0.14,
       tongueBodyY: 0.88,
+      velumOpen: false,
+      voiced: true,
+      airflow: 'smooth'
+    }
+  },
+  {
+    id: 'er',
+    pinyin: 'er',
+    ipa: '[ɚ]',
+    group: 'vowels',
+    name: 'Curled-back "er"',
+    tip: 'Start with a relaxed mid-open mouth like "uh", then curl your tongue tip up and back into mid-air without touching the roof while voicing smoothly.',
+    airCue: 'Smooth voiced r-colored vowel; tongue tip hovers curled back.',
+    compareWith: ['r', 'e', 'retroflex_i'],
+    examples: [
+      { hanzi: '二', pinyin: 'èr', meaning: 'two' },
+      { hanzi: '耳', pinyin: 'ěr', meaning: 'ear' }
+    ],
+    pose: {
+      jawOpen: 0.42,
+      lipRounding: 0.12,
+      lipClosure: 'open',
+      tongueTipX: 0.82,
+      tongueTipY: 0.62,
+      tongueBodyX: 0.56,
+      tongueBodyY: 0.46,
+      velumOpen: false,
+      voiced: true,
+      airflow: 'smooth'
+    }
+  },
+  {
+    id: 'retroflex_i',
+    pinyin: '-i (zh)',
+    ipa: '[ʅ]',
+    group: 'vowels',
+    name: 'Buzzing "-i" after zh/ch/sh/r',
+    tip: 'Never say "ee" after zh, ch, sh, or r! Keep your tongue tip curled back behind the gum ridge, relax it slightly off the roof, and turn on your voice.',
+    airCue: 'Voiced syllabic hum with tongue curled back — NOT an "ee" smile.',
+    compareWith: ['i', 'r', 'alveolar_i'],
+    examples: [
+      { hanzi: '是', pinyin: 'shì', meaning: 'to be' },
+      { hanzi: '吃', pinyin: 'chī', meaning: 'to eat' }
+    ],
+    pose: {
+      jawOpen: 0.28,
+      lipRounding: 0.26,
+      lipClosure: 'open',
+      tongueTipX: 0.8,
+      tongueTipY: 0.72,
+      tongueBodyX: 0.6,
+      tongueBodyY: 0.5,
+      velumOpen: false,
+      voiced: true,
+      airflow: 'smooth'
+    }
+  },
+  {
+    id: 'alveolar_i',
+    pinyin: '-i (z)',
+    ipa: '[ɿ]',
+    group: 'vowels',
+    name: 'Buzzing "-i" after z/c/s',
+    tip: 'Never say "ee" after z, c, or s! Keep your tongue flat right behind your front teeth and let your throat vibrate smoothly in place.',
+    airCue: 'Voiced syllabic hum behind the front teeth — NOT an "ee" smile.',
+    compareWith: ['i', 's', 'retroflex_i'],
+    examples: [
+      { hanzi: '四', pinyin: 'sì', meaning: 'four' },
+      { hanzi: '字', pinyin: 'zì', meaning: 'character' }
+    ],
+    pose: {
+      jawOpen: 0.2,
+      lipRounding: -0.32,
+      lipClosure: 'open',
+      tongueTipX: 0.16,
+      tongueTipY: 0.72,
+      tongueBodyX: 0.34,
+      tongueBodyY: 0.42,
       velumOpen: false,
       voiced: true,
       airflow: 'smooth'

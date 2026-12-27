@@ -15,12 +15,14 @@
     pose,
     blend,
     velumProgress,
+    pitchLevel = null,
     showLabels = true,
     showAirflow = true
   }: {
     pose: ArticulationPose;
     blend?: PoseBlendChannels;
     velumProgress?: number;
+    pitchLevel?: number | null;
     showLabels?: boolean;
     showAirflow?: boolean;
   } = $props();
@@ -419,7 +421,7 @@
       }
 
       controls?.update();
-      rig?.tick(elapsed, reducedMotion);
+      rig?.tick(elapsed, reducedMotion, pitchLevel);
 
       if (renderer && scene && camera) {
         renderer.render(scene, camera);

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { Pause, Play, RotateCcw, SlidersHorizontal, Tag, Wind, X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { BrandHeader, Button, Card } from '$lib/components';
+  import { preferredLanguage } from '$lib/language.svelte';
   import {
     PhonemeCoachingCard,
     PhonemePicker,
     PoseControls,
-    ThreeMouthDiagram
+    ThreeMouthDiagram,
+    ToneTrainerCard
   } from '$lib/components/speak';
   import {
     AnimatedPose,
@@ -35,6 +37,7 @@
   let activeStepIndex = $state(-1);
   let wordTimeMs = $state(0);
   let isWordPlaying = $state(false);
+  let livePitchLevel = $state<number | null>(null);
 
   function closeWordScrubber(returnToPose = true) {
     animatedPose.stopWord();
@@ -46,6 +49,12 @@
       animatedPose.setTarget(targetPose, { durationMs: 280 });
     }
   }
+
+  onMount(() => {
+    if (preferredLanguage.current !== 'zh') {
+      preferredLanguage.set('zh');
+    }
+  });
 
   onDestroy(() => {
     animatedPose.destroy();
@@ -487,6 +496,7 @@
             <ThreeMouthDiagram
               pose={animatedPose.current}
               blend={animatedPose.blend}
+              pitchLevel={livePitchLevel}
               {showLabels}
               {showAirflow}
             />
@@ -500,6 +510,13 @@
             onPlayExample={playExampleWord}
             onCompare={selectPhoneme}
             onReset={resetPose}
+          />
+        </Card>
+
+        <Card title="Four Mandarin tones" ariaLabel="Interactive Mandarin four tones pitch trainer">
+          <ToneTrainerCard
+            onPlayWord={playExampleWord}
+            onPitchChange={(level) => (livePitchLevel = level)}
           />
         </Card>
 

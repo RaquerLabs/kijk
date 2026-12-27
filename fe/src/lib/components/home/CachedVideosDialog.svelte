@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { ChevronRight, History } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Modal } from '$lib/components';
+  import { languageLabel, type LanguageCode } from '$lib/languages';
   import { fetchCachedVideos, fmtVideoLength, type CachedVideo } from '$lib/lesson';
 
   const MS_PER_MINUTE = 60_000;
@@ -10,30 +10,42 @@
   const HOURS_PER_DAY = 24;
 
   let {
+    language,
     onClose,
     onSelect
   }: {
+    language: LanguageCode;
     onClose: () => void;
     onSelect: (video: CachedVideo) => void;
   } = $props();
+
+  const activeLanguageLabel = $derived(languageLabel(language));
 
   let videos = $state<CachedVideo[]>([]);
   let loading = $state(true);
   let error = $state('');
 
-  async function loadVideos() {
+  async function loadVideos(lang: LanguageCode, signal?: AbortSignal) {
     loading = true;
     error = '';
     try {
-      videos = await fetchCachedVideos();
+      const fetched = await fetchCachedVideos(lang, signal);
+      videos = fetched.filter((video) => video.languageCode === lang);
     } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') return;
       error = cause instanceof Error ? cause.message : 'Could not load the cached videos.';
     } finally {
-      loading = false;
+      if (!signal?.aborted) {
+        loading = false;
+      }
     }
   }
 
-  onMount(loadVideos);
+  $effect(() => {
+    const controller = new AbortController();
+    void loadVideos(language, controller.signal);
+    return () => controller.abort();
+  });
 
   function formatLastAccessed(iso: string) {
     const date = new Date(iso);
@@ -195,18 +207,26 @@
   });
 </script>
 
-<Modal title="Cached videos" subtitle="Your recently opened lessons, ready instantly." {onClose}>
+<Modal
+  title="Cached videos"
+  subtitle={`Your recently opened ${activeLanguageLabel} lessons, ready instantly.`}
+  {onClose}
+>
   {#if loading}
     <p class={stateMessage} role="status">Loading cached videos…</p>
   {:else if error}
     <div class={stateMessage} role="alert">
       <span>{error}</span>
-      <button type="button" class={retryButton} onclick={loadVideos}>Try again</button>
+      <button type="button" class={retryButton} onclick={() => loadVideos(language)}>
+        Try again
+      </button>
     </div>
   {:else if videos.length === 0}
     <div class={stateMessage}>
       <History strokeWidth={1.7} />
-      <span>No cached videos yet. Paste a YouTube link to prepare your first lesson.</span>
+      <span>
+        No cached {activeLanguageLabel} videos yet. Paste a YouTube link to prepare your first lesson.
+      </span>
     </div>
   {:else}
     <div class={list}>
