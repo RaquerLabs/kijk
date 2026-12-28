@@ -15,6 +15,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+    networks:
+      - kijk
+
+networks:
+  kijk:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: ${KIJK_IPV6_SUBNET:?set KIJK_IPV6_SUBNET to a private IPv6 ULA subnet}
 
 volumes:
   kijk_pb_data:

@@ -40,6 +40,16 @@ mise run deploy
 
 Set `KIJK_PORT` in `.env` to change the exposed host port (defaults to `8090`).
 
+Set `KIJK_IPV6_SUBNET` in `.env` to a private IPv6 ULA subnet for the Docker network (for example, a `/64` from `fd00::/8`).
+
+### IPv6 for transcript downloads
+
+YouTube rate-limits caption downloads from IPv4 addresses, so the `kijk` service uses an IPv6-enabled Docker network. On the Docker LXC host (which needs an upstream IPv6 address), run once to enable IPv6 forwarding and NAT66 and persist it across reboots:
+
+```bash
+sudo KIJK_IPV6_SUBNET='<your-ula-subnet>' sh scripts/setup_lxc_ipv6.sh
+```
+
 ## Default SU login
 
 - User: `a@b.c`
