@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -287,13 +289,63 @@ func downloadCaptionJSON(ctx context.Context, videoID string, caption captionCho
 	return nil, err
 }
 
+// captionHTTPClient dials IPv6 addresses first. YouTube rate-limits caption
+// downloads from IPv4 networks, so container deployments on IPv6-enabled
+// Docker networks must prefer IPv6 even when the resolver lists IPv4 first.
+var captionHTTPClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:   true,
+		DialContext:         dialPreferIPv6,
+		TLSHandshakeTimeout: 10 * time.Second,
+	},
+}
+
+func dialPreferIPv6(ctx context.Context, _, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	if ip := net.ParseIP(host); ip != nil {
+		return dialer.DialContext(ctx, "tcp", addr)
+	}
+
+	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	ipv6 := make([]net.IPAddr, 0, len(addresses))
+	ipv4 := make([]net.IPAddr, 0, len(addresses))
+	for _, address := range addresses {
+		if address.IP.To4() == nil {
+			ipv6 = append(ipv6, address)
+		} else {
+			ipv4 = append(ipv4, address)
+		}
+	}
+
+	var lastErr error
+	for _, address := range append(ipv6, ipv4...) {
+		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address.IP.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no addresses found for %s", host)
+	}
+	return nil, lastErr
+}
+
 func downloadCaptionURL(ctx context.Context, captionURL string) (json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, captionURL, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := captionHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -317,6 +369,27 @@ func downloadCaptionURL(ctx context.Context, captionURL string) (json.RawMessage
 }
 
 func downloadCaptionWithYtDlp(ctx context.Context, videoID string, caption captionChoice) (json.RawMessage, error) {
+	// YouTube rate-limits caption downloads from IPv4 networks, so try IPv6
+	// first and fall back to yt-dlp's default resolution when IPv6 is absent.
+	body, ipv6Err := runCaptionYtDlp(ctx, videoID, caption, true)
+	if ipv6Err == nil {
+		return body, nil
+	}
+	if ctx.Err() != nil {
+		return nil, ipv6Err
+	}
+
+	body, fallbackErr := runCaptionYtDlp(ctx, videoID, caption, false)
+	if fallbackErr == nil {
+		return body, nil
+	}
+	if errors.Is(ipv6Err, errYouTubeRateLimit) && !errors.Is(fallbackErr, errYouTubeRateLimit) {
+		return nil, ipv6Err
+	}
+	return nil, fallbackErr
+}
+
+func runCaptionYtDlp(ctx context.Context, videoID string, caption captionChoice, forceIPv6 bool) (json.RawMessage, error) {
 	tempDir, err := os.MkdirTemp("", "kijk-caption-*")
 	if err != nil {
 		return nil, err
@@ -330,6 +403,9 @@ func downloadCaptionWithYtDlp(ctx context.Context, videoID string, caption capti
 		"--sub-langs", caption.Language,
 		"--sub-format", "json3",
 		"-o", filepath.Join(tempDir, "%(id)s"),
+	}
+	if forceIPv6 {
+		args = append(args, "--force-ipv6")
 	}
 	if caption.Source == captionSourceManual {
 		args = append(args, "--write-subs")
