@@ -192,10 +192,9 @@
     }
   });
 
-  const rubyStackClass = css({
-    display: 'inline-flex',
-    flexDirection: 'column',
-    alignItems: 'center'
+  const rubyClass = css({
+    rubyPosition: 'over',
+    rubyAlign: 'center'
   });
 
   const pinyinClass = css({
@@ -207,6 +206,7 @@
     letterSpacing: '0.01em',
     color: 'ink-2',
     whiteSpace: 'nowrap',
+    userSelect: 'none',
     mb: '1px',
     _mobile: {
       fontSize: '10.5px'
@@ -296,10 +296,9 @@
               }}
             >
               {#if isChinese}
-                <span class={rubyStackClass}>
-                  <span class={pinyinClass} data-pinyin>{pinyin}</span>
-                  <span class={hanziClass}>{token.w}</span>
-                </span>{#if token.p}<span class={hanziClass}>{token.p}</span>{/if}
+                <ruby class={rubyClass}>
+                  {token.w}<rt class={pinyinClass} data-pinyin translate="no">{pinyin}</rt>
+                </ruby>{#if token.p}<span class={hanziClass}>{token.p}</span>{/if}
               {:else}
                 {label}{token.p ?? ''}
               {/if}
