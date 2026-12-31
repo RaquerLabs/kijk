@@ -24,6 +24,10 @@ function sanitizeReviewNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+function sanitizeScore(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : 0;
+}
+
 export function parseWordReview(raw: unknown): WordReview {
   if (!raw || typeof raw !== 'object') return createEmptyReview();
 
@@ -33,7 +37,7 @@ export function parseWordReview(raw: unknown): WordReview {
     dueAt: sanitizeReviewNumber(candidate.dueAt),
     correctCount: Math.floor(sanitizeReviewNumber(candidate.correctCount)),
     wrongCount: Math.floor(sanitizeReviewNumber(candidate.wrongCount)),
-    score: Math.floor(sanitizeReviewNumber(candidate.score))
+    score: sanitizeScore(candidate.score)
   };
 }
 

@@ -23,7 +23,7 @@ export function scheduleReview(review: WordReview, result: ReviewResult, now: nu
       dueAt: now,
       correctCount: review.correctCount,
       wrongCount: review.wrongCount + 1,
-      score: Math.max(0, review.score - POINTS_PER_ANSWER)
+      score: review.score - POINTS_PER_ANSWER
     };
   }
 

@@ -105,7 +105,8 @@ func TestSavedWordsReviewSanitization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saveSavedWords: %v", err)
 	}
-	if saved[0].Review != (wordReviewPayload{}) {
-		t.Fatalf("expected negative review values to clamp to zero, got %+v", saved[0].Review)
+	expectedReview := wordReviewPayload{Score: -4}
+	if saved[0].Review != expectedReview {
+		t.Fatalf("expected negative score to be kept and other values clamped, got %+v", saved[0].Review)
 	}
 }

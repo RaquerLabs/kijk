@@ -59,9 +59,12 @@ describe('spaced repetition scheduling', () => {
     expect(isDue(reviewed, NOW)).toBe(true);
   });
 
-  it('never drops the score below zero', () => {
-    const reviewed = scheduleReview(word('a').review, 'wrong', NOW);
-    expect(reviewed.score).toBe(0);
+  it('lets the score drop below zero', () => {
+    const firstMiss = scheduleReview(word('a').review, 'wrong', NOW);
+    expect(firstMiss.score).toBe(-1);
+
+    const secondMiss = scheduleReview(firstMiss, 'wrong', NOW);
+    expect(secondMiss.score).toBe(-2);
   });
 
   it('builds a deck of due words with the weakest first', () => {

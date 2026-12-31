@@ -45,9 +45,6 @@ func sanitizeWordReview(review wordReviewPayload) wordReviewPayload {
 	if sanitized.WrongCount < 0 {
 		sanitized.WrongCount = 0
 	}
-	if sanitized.Score < 0 {
-		sanitized.Score = 0
-	}
 	return sanitized
 }
 

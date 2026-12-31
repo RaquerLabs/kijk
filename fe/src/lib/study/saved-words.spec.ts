@@ -30,6 +30,32 @@ describe('saved words parsing', () => {
     ]);
   });
 
+  it('keeps negative scores and clamps other review numbers', () => {
+    const words = parseSavedWords([
+      {
+        key: 'voor',
+        word: 'voor',
+        gloss: 'for',
+        languageCode: 'nl',
+        review: {
+          intervalDays: -1,
+          dueAt: -5,
+          correctCount: -2,
+          wrongCount: -3,
+          score: -4
+        }
+      }
+    ]);
+
+    expect(words[0].review).toEqual({
+      intervalDays: 0,
+      dueAt: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      score: -4
+    });
+  });
+
   it('returns an empty list for non-array payloads', () => {
     expect(parseSavedWords(undefined)).toEqual([]);
     expect(parseSavedWords({ words: [] })).toEqual([]);
