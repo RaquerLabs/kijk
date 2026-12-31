@@ -178,6 +178,7 @@
         currentLine={session.currentLine}
         selectedIdx={session.selectedIdx}
         savedKeys={session.savedKeys}
+        stops={session.stops}
         showJump={session.showJump}
         onSelectWord={session.selectWord}
         onJump={session.jumpToCurrent}

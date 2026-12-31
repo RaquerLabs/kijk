@@ -2,7 +2,14 @@
   import { ChevronDown, Download } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Button, Card } from '$lib/components';
-  import { formatTranscriptText, transcriptFilename, type Lesson } from '$lib/lesson';
+  import {
+    fmtTimeMs,
+    formatTranscriptText,
+    timeToToken,
+    transcriptFilename,
+    type Lesson
+  } from '$lib/lesson';
+  import type { StopSlot } from '$lib/study/types';
   import { createTranscriptScroller } from '$lib/study/transcript-scroll';
 
   let {
@@ -11,6 +18,7 @@
     currentLine,
     selectedIdx,
     savedKeys,
+    stops,
     showJump,
     onSelectWord,
     onJump,
@@ -21,6 +29,7 @@
     currentLine: number;
     selectedIdx: number;
     savedKeys: Set<string>;
+    stops: StopSlot[];
     showJump: boolean;
     onSelectWord: (index: number, el: HTMLElement) => void;
     onJump: () => void;
@@ -41,6 +50,22 @@
   }
 
   const isChinese = $derived(lesson.languageCode === 'zh');
+
+  // Attach each stop badge to the word playing at that time.
+  const stopsByToken = $derived.by(() => {
+    const markersByToken: { slot: number; time: number }[][] = [];
+    if (lesson.tokens.length === 0) return markersByToken;
+
+    stops.forEach((time, slot) => {
+      if (time === null) return;
+
+      const tokenIdx = timeToToken(lesson.tokens, time);
+      const anchorIdx = tokenIdx >= 0 ? tokenIdx : 0;
+      const markers = (markersByToken[anchorIdx] ??= []);
+      markers.push({ slot, time });
+    });
+    return markersByToken;
+  });
 
   function lineState(lineIndex: number): 'past' | 'current' | undefined {
     if (lineIndex < currentLine) return 'past';
@@ -105,8 +130,6 @@
     lineHeight: 1.82,
     letterSpacing: '-0.005em',
     color: 'ink',
-    opacity: 0.44,
-    transition: 'opacity 0.25s ease',
     '&[data-chinese="true"]': {
       display: 'flex',
       flexWrap: 'wrap',
@@ -115,11 +138,15 @@
       rowGap: '6px',
       lineHeight: 1.25
     },
-    '&[data-state="past"]': {
+    '&[data-state="past"] [data-word]': {
       opacity: 0.32
     },
-    '&[data-state="current"]': {
+    '&[data-state="current"] [data-word]': {
       opacity: 1
+    },
+    '&[data-chinese="true"] [data-stop-marker]': {
+      alignSelf: 'center',
+      mb: 0
     },
     _mobile: {
       fontSize: '20px',
@@ -141,8 +168,10 @@
     rounded: '8px',
     font: 'inherit',
     color: 'inherit',
+    opacity: 0.44,
     position: 'relative',
-    transition: 'background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease',
+    transition:
+      'background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease, opacity 0.25s ease',
     cursor: 'pointer',
     WebkitTapHighlightColor: 'transparent',
     '&[data-chinese="true"]': {
@@ -189,6 +218,34 @@
       '&[data-chinese="true"]': {
         p: '2px 4px 2px'
       }
+    }
+  });
+
+  const stopMarkerClass = css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minW: '18px',
+    h: '18px',
+    px: '4px',
+    mr: '3px',
+    verticalAlign: 'middle',
+    rounded: '8px',
+    border: '1px solid',
+    borderColor: 'rgba(228, 87, 46, 0.38)',
+    bg: 'accent-soft',
+    color: 'accent-deep',
+    fontFamily: 'mono',
+    fontSize: '10px',
+    fontWeight: 700,
+    lineHeight: 1,
+    letterSpacing: '-0.02em',
+    userSelect: 'none',
+    _mobile: {
+      minW: '16px',
+      h: '16px',
+      mr: '2px',
+      fontSize: '9px'
     }
   });
 
@@ -277,6 +334,15 @@
           data-state={lineState(lineIndex)}
         >
           {#each line.w as token, wi (token.idx)}
+            {#each stopsByToken[token.idx] ?? [] as marker (marker.slot)}
+              <span
+                class={stopMarkerClass}
+                data-stop-marker
+                title={`Stop ${marker.slot} at ${fmtTimeMs(marker.time)}`}
+              >
+                {marker.slot}
+              </span>
+            {/each}
             {@const hasPinyin = Boolean(token.display && token.display !== token.w)}
             {@const pinyin = hasPinyin ? token.display : ''}
             {@const label = token.display ?? token.w}
