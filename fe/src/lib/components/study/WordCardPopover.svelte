@@ -34,8 +34,9 @@
     return shellEl?.offsetHeight ?? 0;
   }
 
-  export function contains(target: Node | null) {
-    return target ? (shellEl?.contains(target) ?? false) : false;
+  export function contains(event: MouseEvent) {
+    // The clicked button can be unmounted before the click reaches window; composedPath keeps the original path.
+    return shellEl ? event.composedPath().includes(shellEl) : false;
   }
 
   const popover = css({

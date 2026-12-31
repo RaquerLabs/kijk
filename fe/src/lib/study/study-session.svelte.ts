@@ -595,7 +595,7 @@ export function createStudySession(view: StudyView): StudySession {
     const clickedWordsUi = target.closest('[data-words-modal], [data-words-btn]');
     if (!clickedWordsUi) wordsModalOpen = false;
 
-    const clickedCard = view.wordCardContains(target);
+    const clickedCard = view.wordCardContains(event);
     const clickedWord = target.closest('[data-word]');
     if (!clickedCard && !clickedWord) closeCard();
   }

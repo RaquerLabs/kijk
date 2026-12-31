@@ -26,7 +26,7 @@ export type PlayerState = 'unstarted' | 'ended' | 'playing' | 'paused' | 'buffer
 export interface StudyView {
   scrollTranscriptToLine(line: number, smooth: boolean): void;
   wordCardHeight(): number | null;
-  wordCardContains(target: Node): boolean;
+  wordCardContains(event: MouseEvent): boolean;
   playerPlay(): void;
   playerPause(): void;
   playerSeekTo(seconds: number): void;

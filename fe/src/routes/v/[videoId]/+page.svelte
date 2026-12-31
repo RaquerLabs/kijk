@@ -29,7 +29,7 @@
   const session = createStudySession({
     scrollTranscriptToLine: (line, smooth) => transcriptCard?.scrollToLine(line, smooth),
     wordCardHeight: () => (cardPopover ? cardPopover.height() : null),
-    wordCardContains: (target) => cardPopover?.contains(target) ?? false,
+    wordCardContains: (event) => cardPopover?.contains(event) ?? false,
     playerPlay: () => player?.play(),
     playerPause: () => player?.pause(),
     playerSeekTo: (seconds) => player?.seekTo(seconds),
