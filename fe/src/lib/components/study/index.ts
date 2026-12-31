@@ -8,5 +8,6 @@ export { default as TranscriptCard } from './TranscriptCard.svelte';
 export { default as VideoPanel } from './VideoPanel.svelte';
 export { default as VocabDialog } from './VocabDialog.svelte';
 export { default as WordCard } from './WordCard.svelte';
+export { default as WordCardDialog } from './WordCardDialog.svelte';
 export { default as WordCardPopover } from './WordCardPopover.svelte';
 export { default as WordsDialog } from './WordsDialog.svelte';

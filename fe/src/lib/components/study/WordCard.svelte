@@ -8,23 +8,25 @@
     line,
     entry,
     saved,
-    above,
-    arrowLeft,
+    above = false,
+    arrowLeft = 0,
+    showArrow = true,
     onClose,
     onToggleSave,
     onSpeak,
     onReplayClip
   }: {
     token: Token;
-    line: LessonLine;
+    line?: LessonLine;
     entry: DictionaryEntry;
     saved: boolean;
-    above: boolean;
-    arrowLeft: number;
+    above?: boolean;
+    arrowLeft?: number;
+    showArrow?: boolean;
     onClose: () => void;
     onToggleSave: () => void;
     onSpeak: () => void;
-    onReplayClip: () => void;
+    onReplayClip?: () => void;
   } = $props();
 
   const displayWord = $derived(token.display ?? token.w);
@@ -226,6 +228,17 @@
     }
   });
 
+  const glossAloneText = css({
+    m: 0,
+    fontSize: '18px',
+    fontWeight: 700,
+    lineHeight: 1.25,
+    color: 'ink',
+    _narrow: {
+      fontSize: '17px'
+    }
+  });
+
   const sentenceText = css({
     m: '0 0 4px',
     fontFamily: 'serif',
@@ -335,7 +348,9 @@
   });
 </script>
 
-<div class={cardArrow} data-above={above} style={`left:${arrowLeft}px`}></div>
+{#if showArrow}
+  <div class={cardArrow} data-above={above} style={`left:${arrowLeft}px`}></div>
+{/if}
 <button type="button" class={cardClose} aria-label="Close" onclick={onClose}>
   <X strokeWidth={2.4} />
 </button>
@@ -363,31 +378,40 @@
       >
         <Volume2 strokeWidth={1.8} />
       </button>
-      <button
-        type="button"
-        class={roundBtn}
-        data-accent="true"
-        aria-label="Replay in the video"
-        title="Replay in the video"
-        onclick={onReplayClip}
-      >
-        <SquarePlay strokeWidth={1.8} />
-      </button>
+      {#if onReplayClip}
+        <button
+          type="button"
+          class={roundBtn}
+          data-accent="true"
+          aria-label="Replay in the video"
+          title="Replay in the video"
+          onclick={onReplayClip}
+        >
+          <SquarePlay strokeWidth={1.8} />
+        </button>
+      {/if}
     </div>
   </div>
 
-  <div class={sentenceBox}>
-    <p class={sentenceKicker}>In this sentence</p>
-    <p class={glossText}>{entry.g}</p>
-    <p class={sentenceText}>
-      {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark
-            >{word.display ?? word.w}</mark
-          >{word.p ?? ''}{:else}{word.display ?? word.w}{word.p ?? ''}{/if}{/each}
-    </p>
-    {#if line.tr}
-      <p class={translationText}>{line.tr}</p>
-    {/if}
-  </div>
+  {#if line}
+    <div class={sentenceBox}>
+      <p class={sentenceKicker}>In this sentence</p>
+      <p class={glossText}>{entry.g}</p>
+      <p class={sentenceText}>
+        {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark
+              >{word.display ?? word.w}</mark
+            >{word.p ?? ''}{:else}{word.display ?? word.w}{word.p ?? ''}{/if}{/each}
+      </p>
+      {#if line.tr}
+        <p class={translationText}>{line.tr}</p>
+      {/if}
+    </div>
+  {:else}
+    <div class={sentenceBox}>
+      <p class={sentenceKicker}>Meaning</p>
+      <p class={glossAloneText}>{entry.g}</p>
+    </div>
+  {/if}
 
   <div class={tagRow}>
     {#if entry.pos}

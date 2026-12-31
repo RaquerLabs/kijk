@@ -27,9 +27,7 @@ describe('study database persistence', () => {
           });
         }
 
-        const stored =
-          db.get(url) ??
-          JSON.stringify({ savedWords: [], stops: createEmptyStops(), currentTime: 0 });
+        const stored = db.get(url) ?? JSON.stringify({ stops: createEmptyStops(), currentTime: 0 });
         return new Response(stored, {
           status: 200,
           headers: { 'Content-Type': 'application/json' }
@@ -42,7 +40,7 @@ describe('study database persistence', () => {
     vi.unstubAllGlobals();
   });
 
-  it('saves and reloads saved words, sparse stop slots, and stopped video time via the API', async () => {
+  it('saves and reloads sparse stop slots and stopped video time via the API', async () => {
     const stops = createEmptyStops();
     stops[1] = 4.25;
     stops[4] = 18.7564;
@@ -51,7 +49,6 @@ describe('study database persistence', () => {
       'abc12345678',
       'nl',
       {
-        savedWords: [{ key: 'hallo', word: 'hallo', gloss: 'hello' }],
         stops,
         currentTime: 32.1234
       },
@@ -68,7 +65,6 @@ describe('study database persistence', () => {
     expectedStops[4] = 18.756;
 
     await expect(loadStudyState('abc12345678', 'nl', 120)).resolves.toEqual({
-      savedWords: [{ key: 'hallo', word: 'hallo', gloss: 'hello' }],
       stops: expectedStops,
       currentTime: 32.123
     });
@@ -82,7 +78,6 @@ describe('study database persistence', () => {
       'videoA12345',
       'nl',
       {
-        savedWords: [{ key: 'hoi', word: 'hoi', gloss: 'hi' }],
         stops,
         currentTime: 15
       },
@@ -90,12 +85,10 @@ describe('study database persistence', () => {
     );
 
     await expect(loadStudyState('videoB12345', 'nl', 100)).resolves.toEqual({
-      savedWords: [],
       stops: createEmptyStops(),
       currentTime: 0
     });
     await expect(loadStudyState('videoA12345', 'en', 100)).resolves.toEqual({
-      savedWords: [],
       stops: createEmptyStops(),
       currentTime: 0
     });
@@ -108,28 +101,20 @@ describe('study database persistence', () => {
     );
 
     await expect(loadStudyState('bad12345678', 'nl', 60)).resolves.toEqual({
-      savedWords: [],
       stops: createEmptyStops(),
       currentTime: 0
     });
   });
 
-  it('sanitizes duplicates, invalid entries, out-of-range timestamps, and excess stops', () => {
+  it('sanitizes out-of-range timestamps and excess stops', () => {
     const loaded = parseStudyState(
       {
-        savedWords: [
-          { key: 'a', word: 'a', gloss: 'one' },
-          { key: 'a', word: 'a', gloss: 'duplicate' },
-          { key: '', word: 'invalid', gloss: 'skip' },
-          null
-        ],
         stops: [-5, 10, 999, null, 2, 3, 4, 5, 6, 7, 8, 9],
         currentTime: 500
       },
       60
     );
 
-    expect(loaded.savedWords).toEqual([{ key: 'a', word: 'a', gloss: 'one' }]);
     expect(loaded.stops).toEqual([null, 10, 60, null, 2, 3, 4, 5, 6, 7]);
     expect(loaded.currentTime).toBe(60);
   });

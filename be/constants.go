@@ -24,8 +24,10 @@ const (
 	appPreferencesCollection  = "app_preferences"
 	preferredLanguagePrefKey  = "preferred_language"
 	studyStatesCollection     = "study_states"
+	savedWordsCollection      = "saved_words"
 	maxStudyStops             = 10
 	maxStudyStateRequestBytes = 1 << 20
+	maxSavedWordsRequestBytes = 1 << 20
 )
 
 var (

@@ -1,4 +1,4 @@
-import { MAX_STOPS, type SavedWord } from '$lib/lesson';
+import { MAX_STOPS } from '$lib/lesson';
 import type { StopSlot, StoredStudyState } from './types';
 
 export type { StopSlot, StoredStudyState } from './types';
@@ -8,7 +8,7 @@ export function createEmptyStops(): StopSlot[] {
 }
 
 export function createEmptyStudyState(): StoredStudyState {
-  return { savedWords: [], stops: createEmptyStops(), currentTime: 0 };
+  return { stops: createEmptyStops(), currentTime: 0 };
 }
 
 export function studyStateUrl(videoId: string, languageCode: string): string {
@@ -28,34 +28,6 @@ function clampTime(time: number, duration: number): number {
 
 function isValidTimestamp(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
-function isValidSavedWord(item: unknown): item is SavedWord {
-  if (!item || typeof item !== 'object') return false;
-  const candidate = item as Record<string, unknown>;
-  const hasKey = typeof candidate.key === 'string' && candidate.key.length > 0;
-  const hasWord = typeof candidate.word === 'string' && candidate.word.length > 0;
-  const hasGloss = typeof candidate.gloss === 'string';
-  return hasKey && hasWord && hasGloss;
-}
-
-function parseSavedWords(raw: unknown): SavedWord[] {
-  if (!Array.isArray(raw)) return [];
-
-  const seen = new Set<string>();
-  const result: SavedWord[] = [];
-
-  for (const item of raw) {
-    if (!isValidSavedWord(item) || seen.has(item.key)) continue;
-    seen.add(item.key);
-    result.push({
-      key: item.key,
-      word: item.word,
-      gloss: item.gloss
-    });
-  }
-
-  return result;
 }
 
 function parseStops(raw: unknown, duration: number): StopSlot[] {
@@ -83,7 +55,6 @@ export function parseStudyState(raw: unknown, duration = 0): StoredStudyState {
     typeof record.currentTime === 'number' ? clampTime(record.currentTime, duration) : 0;
 
   return {
-    savedWords: parseSavedWords(record.savedWords),
     stops: parseStops(record.stops, duration),
     currentTime
   };
@@ -97,11 +68,6 @@ export function sanitizeStudyStateForSave(state: StoredStudyState, duration = 0)
   }
 
   return {
-    savedWords: state.savedWords.map(({ key: wordKey, word, gloss }) => ({
-      key: wordKey,
-      word,
-      gloss
-    })),
     stops,
     currentTime: clampTime(state.currentTime, duration)
   };

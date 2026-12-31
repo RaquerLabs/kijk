@@ -27,10 +27,20 @@ export interface Token extends LessonWord {
   lemma: string;
 }
 
+export interface WordReview {
+  intervalDays: number;
+  dueAt: number;
+  correctCount: number;
+  wrongCount: number;
+  score: number;
+}
+
 export interface SavedWord {
   key: string;
   word: string;
   gloss: string;
+  languageCode: string;
+  review: WordReview;
 }
 
 export interface Lesson {

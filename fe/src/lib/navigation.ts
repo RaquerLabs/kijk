@@ -12,3 +12,7 @@ export function openLesson(videoId: string, languageCode: LanguageCode = DEFAULT
 export function openHome() {
   goto(resolve('/'));
 }
+
+export function openFlashcards() {
+  goto(resolve('/words/flashcards'));
+}

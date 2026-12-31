@@ -12,6 +12,7 @@
 
   const pathname = $derived(page.url.pathname);
   const isSpeak = $derived(pathname === resolve('/speak'));
+  const isWords = $derived(pathname === resolve('/words'));
   const isHome = $derived(pathname === resolve('/'));
   const speakEnabled = $derived(preferredLanguage.current === 'zh');
 
@@ -108,6 +109,13 @@
         aria-current={isHome ? 'page' : undefined}
       >
         Watch
+      </a>
+      <a
+        href={resolve('/words')}
+        class={`${navLinkBase} ${isWords ? navLinkActive : navLinkIdle}`}
+        aria-current={isWords ? 'page' : undefined}
+      >
+        Words
       </a>
       {#if speakEnabled}
         <a

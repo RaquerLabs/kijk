@@ -19,6 +19,8 @@ import { MOBILE_BREAKPOINT, TIME_SAVE_INTERVAL_MS, TIME_SAVE_MIN_DELTA_S } from 
 import { createArrowSeekCoalescer } from './arrow-seek';
 import { digitSlotFromEvent, isTypingTarget, spaceBelongsToFocusedControl } from './keyboard';
 import { speakLessonWord } from './speech';
+import { savedWordsStore } from './saved-words.svelte';
+import { createEmptyReview } from './spaced-repetition';
 import { createEmptyStops, createEmptyStudyState, loadStudyState, saveStudyState } from './storage';
 import type {
   PlayerState,
@@ -57,7 +59,6 @@ export function createStudySession(view: StudyView): StudySession {
   let autoScroll = true;
   let showJump = $state(false);
   let stops = $state<StopSlot[]>(createEmptyStops());
-  const savedWords = $state<SavedWord[]>([]);
   let toastMsg = $state('');
   let freshIndex = $state(-1);
   let firingIndex = $state(-1);
@@ -88,8 +89,15 @@ export function createStudySession(view: StudyView): StudySession {
       ? dictForWord(selectedToken.w, lesson.languageCode, lessonDictionary)
       : undefined
   );
-  const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
   const vocab = $derived(lesson ? buildLessonVocabulary(lesson, lessonDictionary) : null);
+  const vocabKeys = $derived(new SvelteSet(vocab?.words.map((word) => word.key) ?? []));
+  const lessonLanguageCode = $derived(lesson?.languageCode ?? '');
+  const savedWords = $derived(
+    savedWordsStore.words.filter(
+      (item) => item.languageCode === lessonLanguageCode && vocabKeys.has(item.key)
+    )
+  );
+  const savedKeys = $derived(new SvelteSet(savedWords.map((item) => item.key)));
 
   const arrowSeeker = createArrowSeekCoalescer((targetSeconds) => {
     if (playerState !== 'playing') view.playerPause();
@@ -229,7 +237,6 @@ export function createStudySession(view: StudyView): StudySession {
       activeVideoId,
       activeLanguageCode,
       {
-        savedWords,
         stops,
         currentTime: time
       },
@@ -270,7 +277,6 @@ export function createStudySession(view: StudyView): StudySession {
     closeCard();
     wordsModalOpen = false;
     stops = stored.stops;
-    savedWords.splice(0, savedWords.length, ...stored.savedWords);
     playerReady = false;
     pendingSeekTime = null;
     pendingResumeTime = stored.currentTime > 0 ? stored.currentTime : null;
@@ -693,17 +699,8 @@ export function createStudySession(view: StudyView): StudySession {
   }
 
   function toggleSaveWord(item: SavedWord) {
-    const existingIndex = savedWords.findIndex((saved) => saved.key === item.key);
-    if (existingIndex >= 0) {
-      savedWords.splice(existingIndex, 1);
-      persistState();
-      toast(`Removed “${item.word}”`);
-      return;
-    }
-
-    savedWords.push(item);
-    persistState();
-    toast(`Saved “${item.word}” to your words`);
+    const added = savedWordsStore.toggle(item);
+    toast(added ? `Saved “${item.word}” to your words` : `Removed “${item.word}”`);
   }
 
   function toggleSave() {
@@ -715,15 +712,18 @@ export function createStudySession(view: StudyView): StudySession {
     token.lemma = key;
 
     const displayWord = token.display ?? token.w;
-    toggleSaveWord({ key, word: displayWord, gloss: entry.g });
+    toggleSaveWord({
+      key,
+      word: displayWord,
+      gloss: entry.g,
+      languageCode: lesson.languageCode,
+      review: createEmptyReview()
+    });
   }
 
   function removeSaved(key: string) {
-    const existingIndex = savedWords.findIndex((item) => item.key === key);
-    if (existingIndex >= 0) {
-      savedWords.splice(existingIndex, 1);
-      persistState();
-    }
+    if (!lesson) return;
+    savedWordsStore.remove(lesson.languageCode, key);
   }
 
   function destroy() {

@@ -10,7 +10,6 @@ import type {
 export type StopSlot = number | null;
 
 export interface StoredStudyState {
-  savedWords: SavedWord[];
   stops: StopSlot[];
   currentTime: number;
 }

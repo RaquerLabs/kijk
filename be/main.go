@@ -33,6 +33,8 @@ func main() {
 		se.Router.PUT("/api/kijk/preferences", handlePutPreferencesRequest)
 		se.Router.GET("/api/kijk/study/{videoId}", handleGetStudyStateRequest)
 		se.Router.PUT("/api/kijk/study/{videoId}", handlePutStudyStateRequest)
+		se.Router.GET("/api/kijk/words", handleGetSavedWordsRequest)
+		se.Router.PUT("/api/kijk/words", handlePutSavedWordsRequest)
 		se.Router.POST("/api/kijk/dictionary/{lang}", handleDictionaryBatchRequest)
 		se.Router.GET("/api/kijk/dictionary/{lang}/{word}", handleDictionaryWordRequest)
 

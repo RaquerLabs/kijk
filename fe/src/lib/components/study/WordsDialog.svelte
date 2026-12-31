@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Button, Modal } from '$lib/components';
@@ -6,19 +7,26 @@
 
   let {
     savedWords,
+    title = 'Word list',
+    subtitle,
+    showAllWordsLink = true,
     onClose,
     onRemoveSaved
   }: {
     savedWords: SavedWord[];
+    title?: string;
+    subtitle?: string;
+    showAllWordsLink?: boolean;
     onClose: () => void;
     onRemoveSaved: (key: string) => void;
   } = $props();
 
   const wordCount = $derived(savedWords.length);
-  const subtitle = $derived(
-    wordCount === 0
-      ? 'Words you save from a lesson appear here.'
-      : `${wordCount} saved ${wordCount === 1 ? 'word' : 'words'}`
+  const resolvedSubtitle = $derived(
+    subtitle ??
+      (wordCount === 0
+        ? 'Words you save while watching this video appear here.'
+        : `${wordCount} saved ${wordCount === 1 ? 'word' : 'words'} in this video`)
   );
 
   const wrapperClass = css({ display: 'contents' });
@@ -57,14 +65,37 @@
     fontSize: '13px',
     color: 'muted'
   });
+
+  const allWordsLinkClass = css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    mt: '12px',
+    px: '10px',
+    py: '7px',
+    rounded: '8px',
+    border: '1px solid',
+    borderColor: 'line',
+    bg: 'paper',
+    fontSize: '12.5px',
+    fontWeight: 600,
+    color: 'ink-2',
+    textDecoration: 'none',
+    transition: 'background 0.14s, color 0.14s, border-color 0.14s',
+    _hover: {
+      bg: 'accent-soft',
+      borderColor: 'rgba(228, 87, 46, 0.35)',
+      color: 'accent-deep'
+    }
+  });
 </script>
 
 <div data-words-modal class={wrapperClass}>
-  <Modal title="Word list" {subtitle} {onClose}>
+  <Modal {title} subtitle={resolvedSubtitle} {onClose}>
     <div class={listClass}>
       {#if wordCount === 0}
         <p class={emptyMessageClass}>
-          No saved words yet. Click a word in the transcript and save it to build your list.
+          No saved words in this video yet. Click a word in the transcript and save it to build your
+          list.
         </p>
       {:else}
         {#each savedWords as item (item.key)}
@@ -90,5 +121,9 @@
         {/each}
       {/if}
     </div>
+
+    {#if showAllWordsLink}
+      <a href={resolve('/words')} class={allWordsLinkClass}>View all saved words</a>
+    {/if}
   </Modal>
 </div>

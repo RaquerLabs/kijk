@@ -16,5 +16,6 @@ export type {
   LessonPayload,
   LessonWord,
   SavedWord,
-  Token
+  Token,
+  WordReview
 } from './types';

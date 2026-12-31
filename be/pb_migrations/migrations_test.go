@@ -26,6 +26,7 @@ func TestMigrationsUpAndDown(t *testing.T) {
 		dictionaryEntriesCollection,
 		appPreferencesCollection,
 		studyStatesCollection,
+		savedWordsCollection,
 	}
 
 	for _, name := range collections {
@@ -42,7 +43,8 @@ func TestMigrationsUpAndDown(t *testing.T) {
 		}
 	}
 
-	if _, err := runner.Down(len(collections)); err != nil {
+	// Three more migrations than collections: they alter saved_words in place.
+	if _, err := runner.Down(len(collections) + 3); err != nil {
 		t.Fatalf("migrate down: %v", err)
 	}
 

@@ -66,7 +66,7 @@ func TestStudyStatePersistence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadStudyState empty: %v", err)
 	}
-	if len(empty.SavedWords) != 0 || len(empty.Stops) != maxStudyStops || empty.CurrentTime != 0 {
+	if len(empty.Stops) != maxStudyStops || empty.CurrentTime != 0 {
 		t.Fatalf("unexpected empty study state: %+v", empty)
 	}
 
@@ -79,11 +79,6 @@ func TestStudyStatePersistence(t *testing.T) {
 	stops[4] = &s4
 
 	_, err = saveStudyState(app, "dQw4w9WgXcQ", "zh", studyStatePayload{
-		SavedWords: []savedWordPayload{
-			{Key: "你好", Word: "你好", Gloss: "hello"},
-			{Key: "你好", Word: "你好", Gloss: "duplicate"},
-			{Key: "", Word: "invalid", Gloss: "skip"},
-		},
 		Stops:       stops,
 		CurrentTime: 32.1234,
 	})
@@ -94,9 +89,6 @@ func TestStudyStatePersistence(t *testing.T) {
 	loaded, err := loadStudyState(app, "dQw4w9WgXcQ", "zh")
 	if err != nil {
 		t.Fatalf("loadStudyState: %v", err)
-	}
-	if len(loaded.SavedWords) != 1 || loaded.SavedWords[0].Key != "你好" {
-		t.Fatalf("expected deduplicated saved words, got %+v", loaded.SavedWords)
 	}
 	if loaded.Stops[0] != nil || loaded.Stops[1] == nil || *loaded.Stops[1] != 4.25 || loaded.Stops[4] == nil || *loaded.Stops[4] != 18.756 {
 		t.Fatalf("unexpected sanitized stops: %+v", loaded.Stops)
@@ -110,7 +102,7 @@ func TestStudyStatePersistence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadStudyState other lang: %v", err)
 	}
-	if len(otherLang.SavedWords) != 0 || otherLang.CurrentTime != 0 {
+	if otherLang.CurrentTime != 0 {
 		t.Fatalf("expected empty state for other language, got %+v", otherLang)
 	}
 

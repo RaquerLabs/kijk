@@ -2,6 +2,7 @@
   import { Bookmark, Play, Search, Volume2, X } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { Button, Modal } from '$lib/components';
+  import { createEmptyReview } from '$lib/study/spaced-repetition';
   import {
     fmtVideoLength,
     type LessonVocabulary,
@@ -70,7 +71,9 @@
     onToggleSave({
       key: item.key,
       word: label,
-      gloss: item.gloss
+      gloss: item.gloss,
+      languageCode,
+      review: createEmptyReview()
     });
   }
 

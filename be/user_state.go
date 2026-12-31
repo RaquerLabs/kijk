@@ -16,21 +16,13 @@ type preferencesPayload struct {
 	LanguageCode string `json:"languageCode"`
 }
 
-type savedWordPayload struct {
-	Key   string `json:"key"`
-	Word  string `json:"word"`
-	Gloss string `json:"gloss"`
-}
-
 type studyStatePayload struct {
-	SavedWords  []savedWordPayload `json:"savedWords"`
-	Stops       []*float64         `json:"stops"`
-	CurrentTime float64            `json:"currentTime"`
+	Stops       []*float64 `json:"stops"`
+	CurrentTime float64    `json:"currentTime"`
 }
 
 func emptyStudyState() studyStatePayload {
 	return studyStatePayload{
-		SavedWords:  []savedWordPayload{},
 		Stops:       make([]*float64, maxStudyStops),
 		CurrentTime: 0,
 	}
@@ -41,23 +33,6 @@ func roundMillis(value float64) float64 {
 }
 
 func sanitizeStudyState(input studyStatePayload) studyStatePayload {
-	seen := make(map[string]struct{}, len(input.SavedWords))
-	words := make([]savedWordPayload, 0, len(input.SavedWords))
-	for _, w := range input.SavedWords {
-		if w.Key == "" || w.Word == "" {
-			continue
-		}
-		if _, exists := seen[w.Key]; exists {
-			continue
-		}
-		seen[w.Key] = struct{}{}
-		words = append(words, savedWordPayload{
-			Key:   w.Key,
-			Word:  w.Word,
-			Gloss: w.Gloss,
-		})
-	}
-
 	stops := make([]*float64, maxStudyStops)
 	limit := len(input.Stops)
 	if limit > maxStudyStops {
@@ -83,14 +58,13 @@ func sanitizeStudyState(input studyStatePayload) studyStatePayload {
 	}
 
 	return studyStatePayload{
-		SavedWords:  words,
 		Stops:       stops,
 		CurrentTime: currentTime,
 	}
 }
 
 func isStudyStateEmpty(state studyStatePayload) bool {
-	if len(state.SavedWords) > 0 || state.CurrentTime > 0 {
+	if state.CurrentTime > 0 {
 		return false
 	}
 	for _, stop := range state.Stops {
@@ -165,14 +139,10 @@ func loadStudyState(app core.App, videoID string, languageCode string) (studySta
 		return emptyStudyState(), nil
 	}
 
-	var words []savedWordPayload
-	_ = record.UnmarshalJSONField("savedWords", &words)
-
 	var stops []*float64
 	_ = record.UnmarshalJSONField("stops", &stops)
 
 	return sanitizeStudyState(studyStatePayload{
-		SavedWords:  words,
 		Stops:       stops,
 		CurrentTime: record.GetFloat("currentTime"),
 	}), nil
@@ -206,7 +176,6 @@ func saveStudyState(app core.App, videoID string, languageCode string, state stu
 		record.Set("languageCode", languageCode)
 	}
 
-	record.Set("savedWords", sanitized.SavedWords)
 	record.Set("stops", sanitized.Stops)
 	record.Set("currentTime", sanitized.CurrentTime)
 
