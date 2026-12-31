@@ -10,6 +10,7 @@ import {
   lemmaKey,
   MAX_STOPS,
   normalizeWord,
+  saveDictionaryGloss,
   timeToToken,
   type DictionaryEntry,
   type Lesson,
@@ -726,6 +727,27 @@ export function createStudySession(view: StudyView): StudySession {
     savedWordsStore.remove(lesson.languageCode, key);
   }
 
+  function editGloss(gloss: string) {
+    const token = selectedToken;
+    if (!token || !lesson) return;
+
+    const trimmed = gloss.trim();
+    if (!trimmed) return;
+
+    const language = lesson.languageCode;
+    const word = normalizeWord(token.w, language);
+    const existing = dictForWord(token.w, language, lessonDictionary);
+    lessonDictionary = {
+      ...lessonDictionary,
+      [word]: { ...existing, g: trimmed }
+    };
+
+    const key = lemmaKey(token.w, language, lessonDictionary);
+    savedWordsStore.updateGloss(language, key, trimmed);
+    void saveDictionaryGloss(language, word, trimmed);
+    toast(`Translation for “${token.w}” updated`);
+  }
+
   function destroy() {
     persistState(liveCurrentTime());
     loadGeneration++;
@@ -846,6 +868,7 @@ export function createStudySession(view: StudyView): StudySession {
     jumpToTime,
     toggleSave,
     toggleSaveWord,
-    removeSaved
+    removeSaved,
+    editGloss
   };
 }

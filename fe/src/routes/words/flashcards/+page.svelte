@@ -1,12 +1,12 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import { ArrowLeft, Volume2 } from '@lucide/svelte';
+  import { ArrowLeft, Pencil, Volume2 } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { BrandHeader, Card } from '$lib/components';
   import { preferredLanguage } from '$lib/language.svelte';
   import { languageLabel } from '$lib/languages';
-  import type { SavedWord } from '$lib/lesson';
+  import { normalizeWord, saveDictionaryGloss, type SavedWord } from '$lib/lesson';
   import { isAnswerCorrect } from '$lib/study/answer-check';
   import {
     loadFlashcardSession,
@@ -28,6 +28,9 @@
   let answerInput = $state<HTMLInputElement>();
   let result = $state<ReviewResult | null>(null);
   let scoreBefore = $state(0);
+  let editingGloss = $state(false);
+  let glossDraft = $state('');
+  let glossInput = $state<HTMLInputElement>();
   let loadingSession = $state(false);
   let initializedLanguage = '';
 
@@ -39,6 +42,10 @@
     const key = queue[index];
     if (!key) return null;
     return languageWords.find((item) => item.key === key) ?? null;
+  });
+
+  $effect(() => {
+    if (currentWord?.key) editingGloss = false;
   });
 
   $effect(() => {
@@ -146,9 +153,34 @@
     answerInput?.focus();
   }
 
+  async function startEditingGloss() {
+    if (!currentWord) return;
+
+    glossDraft = currentWord.gloss === '—' ? '' : currentWord.gloss;
+    editingGloss = true;
+    await tick();
+    glossInput?.select();
+  }
+
+  function cancelEditingGloss() {
+    editingGloss = false;
+  }
+
+  function saveGloss(event: SubmitEvent) {
+    event.preventDefault();
+
+    const word = currentWord;
+    const gloss = glossDraft.trim();
+    if (!word || !gloss) return;
+
+    savedWordsStore.updateGloss(word.languageCode, word.key, gloss);
+    void saveDictionaryGloss(word.languageCode, normalizeWord(word.word, word.languageCode), gloss);
+    editingGloss = false;
+  }
+
   function handleWindowKeydown(event: KeyboardEvent) {
     const isShowingResult = result !== null;
-    if (!isShowingResult || event.repeat) return;
+    if (editingGloss || !isShowingResult || event.repeat) return;
 
     if (event.key === ' ') {
       event.preventDefault();
@@ -432,6 +464,94 @@
     }
   });
 
+  const glossFormClass = css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: '8px',
+    w: '100%',
+    maxW: '440px',
+    _mobile: {
+      flexDirection: 'column'
+    }
+  });
+
+  const glossInputClass = css({
+    flex: '1',
+    minW: 0,
+    w: '100%',
+    h: '44px',
+    px: '13px',
+    rounded: '8px',
+    border: '1px solid',
+    borderColor: 'line',
+    bg: 'card',
+    fontFamily: 'inherit',
+    fontSize: '15px',
+    color: 'ink',
+    textAlign: 'center',
+    _placeholder: {
+      color: 'muted'
+    },
+    _focusVisible: {
+      outline: '2px solid',
+      outlineColor: 'accent',
+      outlineOffset: '-1px'
+    }
+  });
+
+  const glossSaveButtonClass = css({
+    h: '40px',
+    px: '14px',
+    border: '1px solid',
+    borderColor: 'ink',
+    rounded: '8px',
+    bg: 'ink',
+    color: 'white',
+    fontSize: '13px',
+    fontWeight: 700,
+    cursor: 'pointer',
+    _hover: {
+      bg: '#000'
+    }
+  });
+
+  const glossCancelButtonClass = css({
+    h: '40px',
+    px: '10px',
+    border: '0',
+    rounded: '8px',
+    bg: 'transparent',
+    color: 'muted',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    _hover: {
+      color: 'accent-deep',
+      bg: 'accent-soft'
+    }
+  });
+
+  const editGlossButtonClass = css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    border: '0',
+    bg: 'transparent',
+    color: 'muted',
+    fontSize: '12.5px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    _hover: {
+      color: 'accent-deep'
+    },
+    '& svg': {
+      w: '13px',
+      h: '13px'
+    }
+  });
+
   const progressClass = css({
     fontFamily: 'mono',
     fontSize: '11.5px',
@@ -525,46 +645,74 @@
             </button>
           </div>
 
-          {#if result}
-            <p class={resultClass} data-correct={result === 'correct'}>
-              {result === 'correct' ? 'Correct' : 'Not quite'}
-            </p>
-            <p class={glossClass}>{currentWord.gloss}</p>
-            <p class={scoreTextClass}>
-              Score {currentWord.review.score}
-              {#if currentWord.review.score !== scoreBefore}
-                (was {scoreBefore})
-              {/if}
-            </p>
-            <button type="button" class={primaryButtonClass} onclick={nextCard}>Next</button>
-            <p class={hotkeyHintClass}>
-              <span class={hotkeyItemClass}>
-                <kbd class={kbdClass}>Space</kbd>
-                hear the word
-              </span>
-              <span class={hotkeyItemClass}>
-                <kbd class={kbdClass}>Enter</kbd>
-                next card
-              </span>
-            </p>
-          {:else}
-            <p class={hintClass}>Type the meaning of this word, then check your answer.</p>
-            <form class={answerFormClass} onsubmit={handleCheckSubmit}>
+          {#if editingGloss}
+            <form class={glossFormClass} onsubmit={saveGloss}>
               <input
                 type="text"
-                class={answerInputClass}
-                bind:this={answerInput}
-                bind:value={answer}
-                placeholder={answerFocused ? '' : 'Type the meaning…'}
-                onfocus={() => (answerFocused = true)}
-                onblur={() => (answerFocused = false)}
-                aria-label="Your answer"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
+                class={glossInputClass}
+                bind:this={glossInput}
+                bind:value={glossDraft}
+                aria-label="Translation"
+                placeholder="Translation…"
+                maxlength="500"
               />
-              <button type="submit" class={primaryButtonClass}>Check answer</button>
+              <button type="submit" class={glossSaveButtonClass}>Save</button>
+              <button type="button" class={glossCancelButtonClass} onclick={cancelEditingGloss}>
+                Cancel
+              </button>
             </form>
+          {:else}
+            {#if result}
+              <p class={resultClass} data-correct={result === 'correct'}>
+                {result === 'correct' ? 'Correct' : 'Not quite'}
+              </p>
+              <p class={glossClass}>{currentWord.gloss}</p>
+              <p class={scoreTextClass}>
+                Score {currentWord.review.score}
+                {#if currentWord.review.score !== scoreBefore}
+                  (was {scoreBefore})
+                {/if}
+              </p>
+              <button type="button" class={primaryButtonClass} onclick={nextCard}>Next</button>
+              <p class={hotkeyHintClass}>
+                <span class={hotkeyItemClass}>
+                  <kbd class={kbdClass}>Space</kbd>
+                  hear the word
+                </span>
+                <span class={hotkeyItemClass}>
+                  <kbd class={kbdClass}>Enter</kbd>
+                  next card
+                </span>
+              </p>
+            {:else}
+              <p class={hintClass}>Type the meaning of this word, then check your answer.</p>
+              <form class={answerFormClass} onsubmit={handleCheckSubmit}>
+                <input
+                  type="text"
+                  class={answerInputClass}
+                  bind:this={answerInput}
+                  bind:value={answer}
+                  placeholder={answerFocused ? '' : 'Type the meaning…'}
+                  onfocus={() => (answerFocused = true)}
+                  onblur={() => (answerFocused = false)}
+                  aria-label="Your answer"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+                <button type="submit" class={primaryButtonClass}>Check answer</button>
+              </form>
+            {/if}
+
+            <button
+              type="button"
+              class={editGlossButtonClass}
+              aria-label="Edit translation"
+              onclick={startEditingGloss}
+            >
+              <Pencil strokeWidth={2} />
+              Edit translation
+            </button>
           {/if}
 
           <p class={progressClass}>

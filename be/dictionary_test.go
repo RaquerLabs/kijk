@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/core"
 	_ "modernc.org/sqlite"
 )
 
@@ -85,5 +86,59 @@ func TestLookupDictionaryBatch(t *testing.T) {
 	}
 	if zh["你好"].G != "" {
 		t.Fatalf("did not expect gloss for unknown 你好, got %+v", zh["你好"])
+	}
+}
+
+func TestUpdateDictionaryGlossSyncsSavedWords(t *testing.T) {
+	app := newMigratedTestApp(t)
+
+	dictionary, err := app.FindCollectionByNameOrId(dictionaryCollection)
+	if err != nil {
+		t.Fatalf("find dictionary collection: %v", err)
+	}
+	entry := core.NewRecord(dictionary)
+	entry.Set("lang", "nl")
+	entry.Set("word", "voor")
+	entry.Set("gloss", "for")
+	if err := app.Save(entry); err != nil {
+		t.Fatalf("save dictionary entry: %v", err)
+	}
+
+	if _, err := saveSavedWords(app, []savedWordPayload{
+		{Key: "voor", Word: "voor", Gloss: "for", LanguageCode: "nl"},
+	}); err != nil {
+		t.Fatalf("saveSavedWords: %v", err)
+	}
+
+	if err := saveDictionaryGloss(app, "nl", "voor", "in front of"); err != nil {
+		t.Fatalf("saveDictionaryGloss: %v", err)
+	}
+
+	entries, err := lookupDictionaryBatch(context.Background(), app.DB(), "nl", []string{"voor"})
+	if err != nil {
+		t.Fatalf("dictionary lookup: %v", err)
+	}
+	if entries["voor"].G != "in front of" {
+		t.Fatalf("expected updated dictionary gloss, got %+v", entries["voor"])
+	}
+
+	words, err := loadSavedWords(app)
+	if err != nil {
+		t.Fatalf("loadSavedWords: %v", err)
+	}
+	if len(words) != 1 || words[0].Gloss != "in front of" {
+		t.Fatalf("expected saved word gloss to follow the dictionary, got %+v", words)
+	}
+
+	// Editing a word that is missing from the dictionary creates the entry.
+	if err := saveDictionaryGloss(app, "nl", "onbekend", "unknown"); err != nil {
+		t.Fatalf("create dictionary gloss: %v", err)
+	}
+	created, err := findDictionaryRecord(app, "nl", "onbekend")
+	if err != nil || created == nil {
+		t.Fatalf("expected new dictionary entry, got %v err=%v", created, err)
+	}
+	if created.GetString("gloss") != "unknown" {
+		t.Fatalf("unexpected new entry gloss: %+v", created)
 	}
 }

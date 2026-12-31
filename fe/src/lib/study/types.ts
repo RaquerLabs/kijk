@@ -87,4 +87,5 @@ export interface StudySession {
   toggleSave(): void;
   toggleSaveWord(item: SavedWord): void;
   removeSaved(key: string): void;
+  editGloss(gloss: string): void;
 }

@@ -13,7 +13,8 @@
     onClose,
     onToggleSave,
     onSpeak,
-    onReplayClip
+    onReplayClip,
+    onEditGloss
   }: {
     token: Token;
     line: LessonLine;
@@ -24,6 +25,7 @@
     onToggleSave: () => void;
     onSpeak: () => void;
     onReplayClip: () => void;
+    onEditGloss?: (gloss: string) => void;
   } = $props();
 
   let shellEl = $state<HTMLDivElement>();
@@ -80,5 +82,6 @@
     {onToggleSave}
     {onSpeak}
     {onReplayClip}
+    {onEditGloss}
   />
 </div>

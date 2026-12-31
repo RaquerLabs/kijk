@@ -9,6 +9,8 @@
   import {
     dictForWord,
     fetchDictionaryEntries,
+    normalizeWord,
+    saveDictionaryGloss,
     type DictionaryEntry,
     type SavedWord,
     type Token
@@ -23,6 +25,22 @@
   let query = $state('');
   let selectedWord = $state<SavedWord | null>(null);
   let selectedEntry = $state<DictionaryEntry | null>(null);
+
+  const KNOWN_SCORE = 5;
+  const UNKNOWN_HUE = 4;
+  const KNOWN_HUE = 138;
+
+  // Map the review score onto a red-to-green hue so weak words stand out at a glance.
+  function wordScoreStyle(score: number): string {
+    const progress = Math.min(1, Math.max(0, score / KNOWN_SCORE));
+    const hue = Math.round(UNKNOWN_HUE + (KNOWN_HUE - UNKNOWN_HUE) * progress);
+
+    return [
+      `background: hsl(${hue} 70% 94%)`,
+      `border-color: hsl(${hue} 45% 74%)`,
+      `color: hsl(${hue} 55% 30%)`
+    ].join('; ');
+  }
 
   const languageCode = $derived(preferredLanguage.current);
   const languageWords = $derived(savedWordsStore.wordsFor(languageCode));
@@ -90,6 +108,18 @@
   function speakSelectedWord() {
     if (!selectedWord) return;
     speakLessonWord(selectedWord.key, selectedWord.languageCode);
+  }
+
+  function editSelectedGloss(gloss: string) {
+    if (!selectedWord || !selectedEntry) return;
+
+    selectedEntry = { ...selectedEntry, g: gloss };
+    savedWordsStore.updateGloss(selectedWord.languageCode, selectedWord.key, gloss);
+    void saveDictionaryGloss(
+      selectedWord.languageCode,
+      normalizeWord(selectedWord.word, selectedWord.languageCode),
+      gloss
+    );
   }
 
   function downloadWords() {
@@ -251,6 +281,24 @@
     }
   });
 
+  const legendClass = css({
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '8px',
+    px: '4px',
+    fontSize: '11.5px',
+    fontWeight: 600,
+    color: 'muted'
+  });
+
+  const legendBarClass = css({
+    w: '92px',
+    h: '8px',
+    rounded: '8px',
+    background: 'linear-gradient(90deg, hsl(0 70% 82%), hsl(70 65% 78%), hsl(140 50% 74%))'
+  });
+
   const wordButtonClass = css({
     display: 'inline-flex',
     alignItems: 'center',
@@ -352,6 +400,12 @@
       {/if}
     </div>
 
+    <div class={legendClass}>
+      <span>Don't know yet</span>
+      <span class={legendBarClass} aria-hidden="true"></span>
+      <span>Know well</span>
+    </div>
+
     <Card ariaLabel="Saved words">
       <div class={listClass}>
         {#if !loaded}
@@ -368,8 +422,9 @@
             <button
               type="button"
               class={wordButtonClass}
-              title={item.gloss}
-              aria-label={`Show ${item.word}`}
+              style={wordScoreStyle(item.review.score)}
+              title={`${item.gloss} · score ${item.review.score}`}
+              aria-label={`Show ${item.word}, score ${item.review.score}`}
               onclick={() => (selectedWord = item)}
             >
               {item.word}
@@ -388,6 +443,7 @@
       onClose={() => (selectedWord = null)}
       onToggleSave={toggleSelectedWord}
       onSpeak={speakSelectedWord}
+      onEditGloss={editSelectedGloss}
     />
   {/if}
 </section>

@@ -187,6 +187,17 @@ class SavedWordsStore {
     this.#persist();
   }
 
+  updateGloss(languageCode: string, key: string, gloss: string): void {
+    const index = this.#words.findIndex(
+      (item) => item.languageCode === languageCode && item.key === key
+    );
+    if (index < 0) return;
+
+    this.#dirty = true;
+    this.#words[index] = { ...this.#words[index], gloss };
+    this.#persist();
+  }
+
   remove(languageCode: string, key: string): void {
     this.#dirty = true;
     const existingIndex = this.#words.findIndex(

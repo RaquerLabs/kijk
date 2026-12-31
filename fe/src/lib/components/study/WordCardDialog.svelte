@@ -9,7 +9,8 @@
     saved,
     onClose,
     onToggleSave,
-    onSpeak
+    onSpeak,
+    onEditGloss
   }: {
     token: Token;
     entry: DictionaryEntry;
@@ -17,6 +18,7 @@
     onClose: () => void;
     onToggleSave: () => void;
     onSpeak: () => void;
+    onEditGloss?: (gloss: string) => void;
   } = $props();
 
   const backdrop = css({
@@ -68,6 +70,15 @@
   }}
 >
   <div class={shell} role="dialog" aria-modal="true" aria-label="Word meaning">
-    <WordCard {token} {entry} {saved} showArrow={false} {onClose} {onToggleSave} {onSpeak} />
+    <WordCard
+      {token}
+      {entry}
+      {saved}
+      showArrow={false}
+      {onClose}
+      {onToggleSave}
+      {onSpeak}
+      {onEditGloss}
+    />
   </div>
 </div>

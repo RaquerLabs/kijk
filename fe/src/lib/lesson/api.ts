@@ -80,6 +80,28 @@ export async function fetchDictionaryEntries(
   }
 }
 
+export async function saveDictionaryGloss(
+  languageCode: string,
+  word: string,
+  gloss: string
+): Promise<void> {
+  if (typeof fetch !== 'function') return;
+
+  try {
+    await fetch(
+      `/api/kijk/dictionary/${encodeURIComponent(languageCode)}/${encodeURIComponent(word)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gloss }),
+        keepalive: true
+      }
+    );
+  } catch {
+    // Ignore transient network errors; the edit stays visible in memory.
+  }
+}
+
 async function readErrorMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { error?: string };

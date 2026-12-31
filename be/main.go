@@ -39,6 +39,7 @@ func main() {
 		se.Router.PUT("/api/kijk/flashcards/{lang}", handlePutFlashcardSessionRequest)
 		se.Router.POST("/api/kijk/dictionary/{lang}", handleDictionaryBatchRequest)
 		se.Router.GET("/api/kijk/dictionary/{lang}/{word}", handleDictionaryWordRequest)
+		se.Router.PUT("/api/kijk/dictionary/{lang}/{word}", handleUpdateDictionaryGlossRequest)
 
 		// pb_public lives next to pb_data, independent of the process working
 		// directory (air runs from the repo root, `go run` from be/).

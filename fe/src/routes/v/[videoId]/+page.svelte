@@ -207,6 +207,7 @@
       onToggleSave={session.toggleSave}
       onSpeak={session.speakWord}
       onReplayClip={session.replayClip}
+      onEditGloss={session.editGloss}
     />
   {/if}
 

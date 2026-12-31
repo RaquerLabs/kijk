@@ -1,4 +1,10 @@
-export { fetchCachedLesson, fetchCachedVideos, fetchDictionaryEntries, fetchLesson } from './api';
+export {
+  fetchCachedLesson,
+  fetchCachedVideos,
+  fetchDictionaryEntries,
+  fetchLesson,
+  saveDictionaryGloss
+} from './api';
 export { MAX_STOPS, SPEEDS, STOP_SLOTS } from './constants';
 export { dictForWord, lemmaKey, normalizeWord } from './dictionary';
 export { fmtTimeMs, fmtVideoLength, timeToToken } from './timing';

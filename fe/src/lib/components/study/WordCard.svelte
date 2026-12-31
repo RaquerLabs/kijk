@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Bookmark, SquarePlay, Volume2, X } from '@lucide/svelte';
+  import { Bookmark, Pencil, SquarePlay, Volume2, X } from '@lucide/svelte';
+  import { tick } from 'svelte';
   import { css } from 'styled-system/css';
   import type { DictionaryEntry, LessonLine, Token } from '$lib/lesson';
 
@@ -14,7 +15,8 @@
     onClose,
     onToggleSave,
     onSpeak,
-    onReplayClip
+    onReplayClip,
+    onEditGloss
   }: {
     token: Token;
     line?: LessonLine;
@@ -27,12 +29,41 @@
     onToggleSave: () => void;
     onSpeak: () => void;
     onReplayClip?: () => void;
+    onEditGloss?: (gloss: string) => void;
   } = $props();
+
+  let editingGloss = $state(false);
+  let glossDraft = $state('');
+  let glossInput = $state<HTMLInputElement>();
 
   const displayWord = $derived(token.display ?? token.w);
   const hasDistinctDisplay = $derived(Boolean(token.display && token.display !== token.w));
   const subtitle = $derived(hasDistinctDisplay ? token.w : (entry.ipa ?? ''));
   const lemma = $derived(entry.l || token.w);
+
+  async function startEditingGloss() {
+    glossDraft = entry.g === '—' ? '' : entry.g;
+    editingGloss = true;
+    await tick();
+    glossInput?.select();
+  }
+
+  function cancelEditingGloss() {
+    editingGloss = false;
+  }
+
+  function saveGloss(event: SubmitEvent) {
+    event.preventDefault();
+    const gloss = glossDraft.trim();
+    if (!gloss || !onEditGloss) return;
+
+    onEditGloss(gloss);
+    editingGloss = false;
+  }
+
+  $effect(() => {
+    if (token.idx >= 0) editingGloss = false;
+  });
 
   const cardArrow = css({
     position: 'absolute',
@@ -239,6 +270,97 @@
     }
   });
 
+  const sentenceHeaderClass = css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px'
+  });
+
+  const editButtonClass = css({
+    flex: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    w: '24px',
+    h: '24px',
+    border: '0',
+    rounded: '8px',
+    bg: 'transparent',
+    color: 'muted',
+    cursor: 'pointer',
+    _hover: {
+      bg: 'accent-soft',
+      color: 'accent-deep'
+    },
+    '& svg': {
+      w: '13px',
+      h: '13px'
+    }
+  });
+
+  const glossFormClass = css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    flexWrap: 'wrap',
+    m: '0 0 9px'
+  });
+
+  const glossInputClass = css({
+    flex: '1',
+    minW: '140px',
+    h: '34px',
+    px: '10px',
+    rounded: '8px',
+    border: '1px solid',
+    borderColor: 'line',
+    bg: 'card',
+    fontFamily: 'inherit',
+    fontSize: '14px',
+    color: 'ink',
+    _placeholder: {
+      color: 'muted'
+    },
+    _focusVisible: {
+      outline: '2px solid',
+      outlineColor: 'accent',
+      outlineOffset: '-1px'
+    }
+  });
+
+  const glossSaveButtonClass = css({
+    h: '30px',
+    px: '11px',
+    border: '1px solid',
+    borderColor: 'ink',
+    rounded: '8px',
+    bg: 'ink',
+    color: 'white',
+    fontSize: '12px',
+    fontWeight: 700,
+    cursor: 'pointer',
+    _hover: {
+      bg: '#000'
+    }
+  });
+
+  const glossCancelButtonClass = css({
+    h: '30px',
+    px: '9px',
+    border: '0',
+    rounded: '8px',
+    bg: 'transparent',
+    color: 'muted',
+    fontSize: '12px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    _hover: {
+      color: 'accent-deep',
+      bg: 'accent-soft'
+    }
+  });
+
   const sentenceText = css({
     m: '0 0 4px',
     fontFamily: 'serif',
@@ -393,10 +515,44 @@
     </div>
   </div>
 
-  {#if line}
-    <div class={sentenceBox}>
-      <p class={sentenceKicker}>In this sentence</p>
+  <div class={sentenceBox}>
+    <div class={sentenceHeaderClass}>
+      <p class={sentenceKicker}>{line ? 'In this sentence' : 'Meaning'}</p>
+      {#if onEditGloss && !editingGloss}
+        <button
+          type="button"
+          class={editButtonClass}
+          title="Edit translation"
+          aria-label="Edit translation"
+          onclick={startEditingGloss}
+        >
+          <Pencil strokeWidth={2} />
+        </button>
+      {/if}
+    </div>
+
+    {#if editingGloss}
+      <form class={glossFormClass} onsubmit={saveGloss}>
+        <input
+          bind:this={glossInput}
+          bind:value={glossDraft}
+          class={glossInputClass}
+          aria-label="Translation"
+          placeholder="Translation…"
+          maxlength="500"
+        />
+        <button type="submit" class={glossSaveButtonClass}>Save</button>
+        <button type="button" class={glossCancelButtonClass} onclick={cancelEditingGloss}>
+          Cancel
+        </button>
+      </form>
+    {:else if line}
       <p class={glossText}>{entry.g}</p>
+    {:else}
+      <p class={glossAloneText}>{entry.g}</p>
+    {/if}
+
+    {#if line}
       <p class={sentenceText}>
         {#each line.w as word, wi (wi)}{wi > 0 ? ' ' : ''}{#if wi === token.li}<mark
               >{word.display ?? word.w}</mark
@@ -405,13 +561,8 @@
       {#if line.tr}
         <p class={translationText}>{line.tr}</p>
       {/if}
-    </div>
-  {:else}
-    <div class={sentenceBox}>
-      <p class={sentenceKicker}>Meaning</p>
-      <p class={glossAloneText}>{entry.g}</p>
-    </div>
-  {/if}
+    {/if}
+  </div>
 
   <div class={tagRow}>
     {#if entry.pos}

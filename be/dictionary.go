@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -406,6 +409,102 @@ func handleDictionaryBatchRequest(e *core.RequestEvent) error {
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{"entries": entries})
+}
+
+type dictionaryGlossRequest struct {
+	Gloss string `json:"gloss"`
+}
+
+func findDictionaryRecord(app core.App, langCode string, word string) (*core.Record, error) {
+	record, err := app.FindFirstRecordByFilter(
+		dictionaryCollection,
+		"lang = {:lang} && word = {:word}",
+		dbx.Params{"lang": langCode, "word": word},
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return record, err
+}
+
+// Keep saved words in sync so an edited translation shows up in the word list and flashcards.
+func syncSavedWordGloss(app core.App, langCode string, word string, gloss string) error {
+	records, err := app.FindAllRecords(savedWordsCollection, dbx.HashExp{"languageCode": langCode})
+	if err != nil {
+		return err
+	}
+
+	for _, record := range records {
+		matchesKey := record.GetString("key") == word
+		matchesWord := normalizeDictionaryWord(langCode, record.GetString("word")) == word
+		if !matchesKey && !matchesWord {
+			continue
+		}
+		record.Set("gloss", gloss)
+		if err := app.Save(record); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func saveDictionaryGloss(app core.App, langCode string, word string, gloss string) error {
+	return app.RunInTransaction(func(txApp core.App) error {
+		record, err := findDictionaryRecord(txApp, langCode, word)
+		if err != nil {
+			return err
+		}
+
+		if record == nil {
+			collection, err := txApp.FindCollectionByNameOrId(dictionaryCollection)
+			if err != nil {
+				return err
+			}
+			record = core.NewRecord(collection)
+			record.Set("lang", langCode)
+			record.Set("word", word)
+		}
+
+		record.Set("gloss", gloss)
+		if err := txApp.Save(record); err != nil {
+			return err
+		}
+
+		return syncSavedWordGloss(txApp, langCode, word, gloss)
+	})
+}
+
+func handleUpdateDictionaryGlossRequest(e *core.RequestEvent) error {
+	langCode := e.Request.PathValue("lang")
+	if _, ok := supportedLanguages[langCode]; !ok {
+		return writeAPIError(e, http.StatusBadRequest, "Unsupported language.")
+	}
+
+	word := normalizeDictionaryWord(langCode, e.Request.PathValue("word"))
+	if word == "" {
+		return writeAPIError(e, http.StatusBadRequest, "Invalid word.")
+	}
+
+	body := http.MaxBytesReader(e.Response, e.Request.Body, 8192)
+	var payload dictionaryGlossRequest
+	if err := json.NewDecoder(body).Decode(&payload); err != nil {
+		return writeAPIError(e, http.StatusBadRequest, "Invalid translation payload.")
+	}
+
+	gloss := strings.TrimSpace(payload.Gloss)
+	if gloss == "" {
+		return writeAPIError(e, http.StatusBadRequest, "Translation cannot be empty.")
+	}
+	if utf8.RuneCountInString(gloss) > 500 {
+		return writeAPIError(e, http.StatusBadRequest, "Translation is too long.")
+	}
+
+	if err := saveDictionaryGloss(e.App, langCode, word, gloss); err != nil {
+		e.App.Logger().Warn("dictionary gloss update failed", "language", langCode, "word", word, "error", err)
+		return writeAPIError(e, http.StatusInternalServerError, "Could not save the translation.")
+	}
+
+	return e.JSON(http.StatusOK, map[string]string{"word": word, "gloss": gloss})
 }
 
 func handleDictionaryWordRequest(e *core.RequestEvent) error {
