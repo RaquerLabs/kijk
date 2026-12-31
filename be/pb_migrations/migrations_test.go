@@ -27,6 +27,7 @@ func TestMigrationsUpAndDown(t *testing.T) {
 		appPreferencesCollection,
 		studyStatesCollection,
 		savedWordsCollection,
+		flashcardSessionsCollection,
 	}
 
 	for _, name := range collections {

@@ -28,6 +28,9 @@ const (
 	maxStudyStops             = 10
 	maxStudyStateRequestBytes = 1 << 20
 	maxSavedWordsRequestBytes = 1 << 20
+
+	flashcardSessionsCollection = "flashcard_sessions"
+	maxFlashcardSessionBytes    = 1 << 20
 )
 
 var (

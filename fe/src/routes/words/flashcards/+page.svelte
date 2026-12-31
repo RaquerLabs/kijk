@@ -1,13 +1,18 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import { RotateCcw, Volume2 } from '@lucide/svelte';
+  import { ArrowLeft, Volume2 } from '@lucide/svelte';
   import { css } from 'styled-system/css';
   import { BrandHeader, Card } from '$lib/components';
   import { preferredLanguage } from '$lib/language.svelte';
   import { languageLabel } from '$lib/languages';
   import type { SavedWord } from '$lib/lesson';
   import { isAnswerCorrect } from '$lib/study/answer-check';
+  import {
+    loadFlashcardSession,
+    saveFlashcardSession,
+    type FlashcardSession
+  } from '$lib/study/flashcard-session';
   import { savedWordsStore } from '$lib/study/saved-words.svelte';
   import { speakLessonWord } from '$lib/study/speech';
   import {
@@ -16,16 +21,14 @@
     type ReviewResult
   } from '$lib/study/spaced-repetition';
 
-  type Phase = 'idle' | 'running' | 'done';
-
-  let phase = $state<Phase>('idle');
   let queue = $state<string[]>([]);
   let index = $state(0);
-  let correctCount = $state(0);
-  let wrongCount = $state(0);
   let answer = $state('');
+  let answerFocused = $state(false);
+  let answerInput = $state<HTMLInputElement>();
   let result = $state<ReviewResult | null>(null);
   let scoreBefore = $state(0);
+  let loadingSession = $state(false);
   let initializedLanguage = '';
 
   const languageCode = $derived(preferredLanguage.current);
@@ -33,7 +36,6 @@
   const loaded = $derived(savedWordsStore.loaded);
   const remainingCount = $derived(queue.length - index);
   const currentWord = $derived.by(() => {
-    if (phase !== 'running') return null;
     const key = queue[index];
     if (!key) return null;
     return languageWords.find((item) => item.key === key) ?? null;
@@ -44,22 +46,70 @@
     const language = languageCode;
     if (initializedLanguage === language) return;
     initializedLanguage = language;
-    untrack(() => startSession(buildSessionDeck(languageWords, Date.now())));
+
+    const controller = new AbortController();
+    untrack(() => void resumeOrStart(language, controller.signal));
+    return () => controller.abort();
   });
 
-  function startSession(deck: SavedWord[]) {
+  async function resumeOrStart(language: string, signal: AbortSignal) {
+    loadingSession = true;
+
+    const words = savedWordsStore.wordsFor(language);
+    if (words.length === 0) {
+      queue = [];
+      index = 0;
+      loadingSession = false;
+      return;
+    }
+
+    const savedSession = await loadFlashcardSession(language, signal);
+    if (signal.aborted) return;
+
+    const restored = restoreSession(savedSession, words);
+    loadingSession = false;
+
+    if (restored) {
+      queue = restored.queue;
+      index = restored.index;
+      return;
+    }
+
+    startRound(words);
+  }
+
+  function restoreSession(session: FlashcardSession | null, words: SavedWord[]) {
+    if (!session) return null;
+
+    const knownKeys: Record<string, true> = {};
+    for (const word of words) knownKeys[word.key] = true;
+
+    const restoredQueue: string[] = [];
+    let restoredIndex = 0;
+
+    session.queue.forEach((key, position) => {
+      if (!knownKeys[key]) return;
+      if (position < session.index) restoredIndex += 1;
+      restoredQueue.push(key);
+    });
+
+    if (restoredQueue.length === 0 || restoredIndex >= restoredQueue.length) return null;
+    return { queue: restoredQueue, index: restoredIndex };
+  }
+
+  function startRound(words: SavedWord[]) {
+    const dueWords = buildSessionDeck(words, Date.now());
+    const deck = dueWords.length > 0 ? dueWords : sortByPriority(words);
+
     queue = deck.map((item) => item.key);
     index = 0;
     answer = '';
     result = null;
-    scoreBefore = 0;
-    correctCount = 0;
-    wrongCount = 0;
-    phase = deck.length > 0 ? 'running' : 'idle';
+    persistSession();
   }
 
-  function reviewAll() {
-    startSession(sortByPriority(languageWords));
+  function persistSession() {
+    void saveFlashcardSession(languageCode, { queue, index });
   }
 
   function submitAnswer() {
@@ -72,22 +122,43 @@
     result = isCorrect ? 'correct' : 'wrong';
   }
 
-  function nextCard() {
+  async function nextCard() {
     const word = currentWord;
     if (!word || !result) return;
 
     if (result === 'wrong') {
-      // Put missed words at the end of this session so they come back until answered right.
+      // Put missed words at the end of this round so they come back until answered right.
       queue = [...queue, word.key];
-      wrongCount += 1;
-    } else {
-      correctCount += 1;
     }
 
     index += 1;
     answer = '';
     result = null;
-    if (index >= queue.length) phase = 'done';
+
+    if (index >= queue.length) {
+      // Never finish: start another round, weak words first.
+      startRound(languageWords);
+    } else {
+      persistSession();
+    }
+
+    await tick();
+    answerInput?.focus();
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    const isShowingResult = result !== null;
+    if (!isShowingResult || event.repeat) return;
+
+    if (event.key === ' ') {
+      event.preventDefault();
+      speakCurrentWord();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void nextCard();
+    }
   }
 
   function handleCheckSubmit(event: SubmitEvent) {
@@ -101,17 +172,11 @@
   }
 
   const subtitle = $derived.by(() => {
-    if (!loaded) return 'Loading your words…';
+    if (!loaded || loadingSession) return 'Loading your words…';
     const language = languageLabel(languageCode);
-
-    if (phase === 'running') return `${language} · ${remainingCount} left`;
-    if (phase === 'done') return `${language} session complete`;
     if (languageWords.length === 0) return `No saved ${language} words yet.`;
 
-    const dueCount = buildSessionDeck(languageWords, Date.now()).length;
-    return dueCount === 0
-      ? `No ${language} words are due right now.`
-      : `${dueCount} due in ${language}`;
+    return currentWord ? `${language} · ${remainingCount} left` : language;
   });
 
   const pageClass = css({
@@ -341,14 +406,6 @@
     }
   });
 
-  const actionsRowClass = css({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: '10px'
-  });
-
   const linkButtonClass = css({
     display: 'inline-flex',
     alignItems: 'center',
@@ -390,19 +447,42 @@
     lineHeight: 1.55
   });
 
-  const summaryRowClass = css({
+  const hotkeyHintClass = css({
     display: 'flex',
-    gap: '18px',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '13.5px',
-    color: 'ink-2'
+    flexWrap: 'wrap',
+    gap: '12px',
+    m: 0,
+    fontSize: '12px',
+    color: 'muted'
+  });
+
+  const hotkeyItemClass = css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px'
+  });
+
+  const kbdClass = css({
+    fontFamily: 'mono',
+    fontSize: '10.5px',
+    fontWeight: 700,
+    color: 'ink',
+    bg: 'paper',
+    border: '1px solid',
+    borderColor: 'line',
+    rounded: '8px',
+    p: '2px 6px',
+    lineHeight: 1.2
   });
 </script>
 
 <svelte:head>
   <title>Kijk — Flashcards</title>
 </svelte:head>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <section class={pageClass}>
   <BrandHeader showNav />
@@ -413,13 +493,23 @@
         <h1 class={titleClass}>Flashcards</h1>
         <p class={subtitleClass}>{subtitle}</p>
       </div>
+      <a href={resolve('/words')} class={linkButtonClass}>
+        <ArrowLeft strokeWidth={2} />
+        Back to words
+      </a>
     </header>
 
     <Card ariaLabel="Flashcard">
       <div class={cardAreaClass}>
-        {#if !loaded}
+        {#if !loaded || loadingSession}
           <p class={stateMessageClass}>Loading your words…</p>
-        {:else if phase === 'running' && currentWord}
+        {:else if languageWords.length === 0}
+          <span class={kickerClass}>{languageLabel(languageCode)}</span>
+          <p class={stateMessageClass}>
+            No saved words in this language yet. Save a word from a lesson, then come back to review
+            it.
+          </p>
+        {:else if currentWord}
           <span class={kickerClass}>{languageLabel(languageCode)}</span>
 
           <div class={wordRowClass}>
@@ -447,14 +537,27 @@
               {/if}
             </p>
             <button type="button" class={primaryButtonClass} onclick={nextCard}>Next</button>
+            <p class={hotkeyHintClass}>
+              <span class={hotkeyItemClass}>
+                <kbd class={kbdClass}>Space</kbd>
+                hear the word
+              </span>
+              <span class={hotkeyItemClass}>
+                <kbd class={kbdClass}>Enter</kbd>
+                next card
+              </span>
+            </p>
           {:else}
             <p class={hintClass}>Type the meaning of this word, then check your answer.</p>
             <form class={answerFormClass} onsubmit={handleCheckSubmit}>
               <input
                 type="text"
                 class={answerInputClass}
+                bind:this={answerInput}
                 bind:value={answer}
-                placeholder="Type the meaning…"
+                placeholder={answerFocused ? '' : 'Type the meaning…'}
+                onfocus={() => (answerFocused = true)}
+                onblur={() => (answerFocused = false)}
                 aria-label="Your answer"
                 autocomplete="off"
                 autocapitalize="off"
@@ -470,44 +573,8 @@
               · missed {currentWord.review.wrongCount}× before
             {/if}
           </p>
-        {:else if phase === 'done'}
-          <span class={kickerClass}>Session complete</span>
-          <h2 class={wordClass}>Well done</h2>
-          <div class={summaryRowClass}>
-            <span>{correctCount} correct</span>
-            <span>{wrongCount} missed</span>
-          </div>
-          <p class={hintClass}>
-            Correct answers add a point and wait longer before the next review. Missed words lose a
-            point and come back first.
-          </p>
-          <div class={actionsRowClass}>
-            <button type="button" class={primaryButtonClass} onclick={reviewAll}>
-              <RotateCcw strokeWidth={2} />
-              Review again
-            </button>
-            <a href={resolve('/words')} class={linkButtonClass}>Back to words</a>
-          </div>
-        {:else if languageWords.length === 0}
-          <span class={kickerClass}>{languageLabel(languageCode)}</span>
-          <p class={stateMessageClass}>
-            No saved words in this language yet. Save a word from a lesson, then come back to review
-            it.
-          </p>
-          <a href={resolve('/words')} class={linkButtonClass}>Back to words</a>
         {:else}
-          <span class={kickerClass}>All caught up</span>
-          <p class={stateMessageClass}>
-            No words are due right now. Come back later, or review every word anyway to strengthen
-            the weak ones.
-          </p>
-          <div class={actionsRowClass}>
-            <button type="button" class={primaryButtonClass} onclick={reviewAll}>
-              <RotateCcw strokeWidth={2} />
-              Review all words
-            </button>
-            <a href={resolve('/words')} class={linkButtonClass}>Back to words</a>
-          </div>
+          <p class={stateMessageClass}>Preparing cards…</p>
         {/if}
       </div>
     </Card>
